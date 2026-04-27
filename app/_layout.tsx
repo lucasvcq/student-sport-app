@@ -9,9 +9,15 @@ export default function RootLayout() {
         <Stack.Screen name="home" />
         <Stack.Screen name="events" />
         <Stack.Screen name="profile" />
-        <Stack.Screen name="settings" />
         <Stack.Screen name="admin" />
         <Stack.Screen name="create-event" />
+        <Stack.Screen name="edit-event" />
+        <Stack.Screen name="manage-assos" />
+        <Stack.Screen name="manage-users" />
+        <Stack.Screen name="manage-requests" />
+        <Stack.Screen name="chat" />
+        <Stack.Screen name="create-news" />
+        <Stack.Screen name="manage-stats" />
       </Stack>
     </SafeAreaProvider>
   );

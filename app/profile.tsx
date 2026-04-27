@@ -1,123 +1,219 @@
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { deleteUser, signOut } from 'firebase/auth';
+import { arrayRemove, arrayUnion, collection, doc, getDocs, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import NavBar from '../components/NavBar';
 import { auth, db } from '../firebase/firebaseConfig';
-
-// Liste des clubs officiels de l'asso pour le POC
-const CLUBS = ["Football", "Basket", "Rugby", "Volley", "Handball", "Tennis", "Aucun"];
 
 export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [profile, setProfile] = useState<any>(null);
-  const [form, setForm] = useState({ nom: '', prenom: '', promo: '', bio: '', club: 'Aucun' });
+  const [allAssos, setAllAssos] = useState<any[]>([]);
+  const [form, setForm] = useState({ nom: '', prenom: '', promo: '', bio: '' });
+
+  const isSuperAdmin = auth.currentUser?.email === 'admin@academ.fr';
 
   useEffect(() => {
     if (!auth.currentUser) return;
-    const unsubscribe = onSnapshot(doc(db, "users", auth.currentUser.uid), (snap) => {
+    const unsubUser = onSnapshot(doc(db, "users", auth.currentUser.uid), (snap) => {
       if (snap.exists()) {
         const data = snap.data();
         setProfile(data);
         setForm({
           nom: data.nom || '', prenom: data.prenom || '',
           promo: data.promo || '', bio: data.bio || '',
-          club: data.club || 'Aucun',
         });
       }
       setLoading(false);
     });
-    return unsubscribe;
+
+    const fetchAssos = async () => {
+      const snap = await getDocs(collection(db, "associations"));
+      setAllAssos(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    };
+
+    fetchAssos();
+    return unsubUser;
   }, []);
 
-  const handleSave = async () => {
-    if (!auth.currentUser) return;
+  const handleSaveInfo = async () => {
     try {
-      await setDoc(doc(db, "users", auth.currentUser.uid), form, { merge: true });
+      await setDoc(doc(db, "users", auth.currentUser!.uid), form, { merge: true });
       setIsEditing(false);
-      Alert.alert("Succès", "Profil mis à jour !");
-    } catch (error) {
-      Alert.alert("Erreur", "Impossible de sauvegarder.");
+      if (Platform.OS === 'web') window.alert("Informations mises à jour !");
+      else Alert.alert("Succès", "Informations mises à jour !");
+    } catch (e) {
+      if (Platform.OS === 'web') window.alert("Sauvegarde impossible.");
+      else Alert.alert("Erreur", "Sauvegarde impossible.");
     }
   };
 
-  if (loading) return <View style={styles.centered}><ActivityIndicator size="large" color="#00C9A7" /></View>;
+  const handleAssoClick = async (assoId: string, isMember: boolean, isPending: boolean) => {
+    const userRef = doc(db, "users", auth.currentUser!.uid);
+    try {
+      if (Platform.OS === 'web') {
+        if (isMember) { if (window.confirm("Quitter cette association ?")) await updateDoc(userRef, { associations: arrayRemove(assoId) }); } 
+        else if (isPending) { if (window.confirm("Retirer votre demande ?")) await updateDoc(userRef, { pendingAssociations: arrayRemove(assoId) }); } 
+        else { if (window.confirm("Envoyer une demande d'adhésion ?")) await updateDoc(userRef, { pendingAssociations: arrayUnion(assoId) }); }
+      } else {
+        if (isMember) Alert.alert("Quitter", "Quitter l'association ?", [{ text: "Annuler", style: "cancel" }, { text: "Quitter", style: "destructive", onPress: () => updateDoc(userRef, { associations: arrayRemove(assoId) }) }]);
+        else if (isPending) Alert.alert("Annuler", "Retirer votre demande ?", [{ text: "Non", style: "cancel" }, { text: "Oui", style: "destructive", onPress: () => updateDoc(userRef, { pendingAssociations: arrayRemove(assoId) }) }]);
+        else Alert.alert("Rejoindre", "Envoyer une demande ?", [{ text: "Annuler", style: "cancel" }, { text: "Envoyer", onPress: () => updateDoc(userRef, { pendingAssociations: arrayUnion(assoId) }) }]);
+      }
+    } catch (e) {
+      if (Platform.OS === 'web') window.alert("Action impossible."); else Alert.alert("Erreur", "Action impossible.");
+    }
+  };
+
+  const handleLogout = () => {
+    const performLogout = async () => { await signOut(auth); router.replace('/'); };
+    if (Platform.OS === 'web') { if (window.confirm("Se déconnecter ?")) performLogout(); } 
+    else { Alert.alert("Déconnexion", "Se déconnecter ?", [{ text: "Annuler", style: "cancel" }, { text: "Oui", style: "destructive", onPress: performLogout }]); }
+  };
+
+  const handleDeleteAccount = () => {
+    if (isSuperAdmin) {
+      if (Platform.OS === 'web') window.alert("Le Super Admin ne peut pas être supprimé."); else Alert.alert("Sécurité", "Le Super Admin ne peut pas être supprimé."); return;
+    }
+    const performDelete = async () => {
+      try { await deleteUser(auth.currentUser!); router.replace('/'); } 
+      catch (error) {
+        if (Platform.OS === 'web') window.alert("Erreur : Déconnecte-toi, reconnecte-toi, puis réessaie."); else Alert.alert("Erreur de sécurité", "Déconnecte-toi puis reconnecte-toi pour supprimer ton compte.");
+      }
+    };
+    if (Platform.OS === 'web') { if (window.confirm("Action irréversible ! Supprimer ton compte ?")) performDelete(); } 
+    else { Alert.alert("DANGER", "Action irréversible ! Supprimer ton compte ?", [{ text: "Annuler", style: "cancel" }, { text: "Supprimer", style: "destructive", onPress: performDelete }]); }
+  };
+
+  if (loading) return <View style={styles.centered}><ActivityIndicator color="#00C9A7" /></View>;
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
+        
         <View style={styles.header}>
-          <View style={styles.avatarContainer}>
-            <Text style={styles.avatarText}>{form.prenom?.charAt(0)}{form.nom?.charAt(0)}</Text>
-          </View>
-          <Text style={styles.userName}>{profile?.prenom} {profile?.nom}</Text>
-          <Text style={styles.userPromo}>Promo {profile?.promo || 'Non renseignée'}</Text>
+          <View style={styles.avatar}><Text style={styles.avatarText}>{form.prenom?.charAt(0)}{form.nom?.charAt(0)}</Text></View>
+          <Text style={styles.userName}>{form.prenom} {form.nom}</Text>
+          <Text style={styles.userEmail}>{auth.currentUser?.email}</Text>
+          {isSuperAdmin && <Text style={styles.superAdminBadge}>Super Admin</Text>}
         </View>
 
-        <View style={styles.infoSection}>
-          {/* SÉLECTION DU CLUB */}
-          <Text style={styles.label}>Mon Club / Sport</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.clubScroll}>
-            {CLUBS.map((c) => (
-              <TouchableOpacity 
-                key={c} 
-                style={[styles.clubChip, form.club === c && styles.clubChipActive]}
-                onPress={() => isEditing && setForm({ ...form, club: c })}
-                disabled={!isEditing}
-              >
-                <Text style={[styles.clubChipText, form.club === c && styles.clubChipTextActive]}>{c}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+        <View style={styles.statsContainer}>
+          <View style={styles.statItem}>
+            <Text style={[styles.statValue, {color: '#00C9A7'}]}>{profile?.associations?.length || 0}</Text>
+            <Text style={styles.statLabel}>Clubs</Text>
+          </View>
+          <View style={[styles.statItem, styles.statMiddle]}>
+            <Text style={[styles.statValue, {color: '#3B82F6'}]}>{profile?.matchs || 0}</Text>
+            <Text style={styles.statLabel}>Matchs</Text>
+          </View>
+          <View style={styles.statItem}>
+            <Text style={[styles.statValue, {color: '#F59E0B'}]}>{profile?.points || 0}</Text>
+            <Text style={styles.statLabel}>Points</Text>
+          </View>
+        </View>
 
-          <Text style={styles.label}>Prénom</Text>
-          <TextInput style={[styles.input, !isEditing && styles.inputDisabled]} value={form.prenom} onChangeText={(t) => setForm({ ...form, prenom: t })} editable={isEditing} placeholderTextColor="#64748B" />
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Mes Informations</Text>
+            <TouchableOpacity onPress={() => isEditing ? handleSaveInfo() : setIsEditing(true)}>
+              <Text style={styles.editLink}>{isEditing ? "Enregistrer" : "Modifier"}</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Promotion</Text>
+            {isEditing ? <TextInput style={styles.input} value={form.promo} onChangeText={t => setForm({...form, promo: t})} keyboardType="numeric" /> : <Text style={styles.readOnlyText}>{form.promo || "Non renseignée"}</Text>}
+          </View>
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Bio</Text>
+            {isEditing ? <TextInput style={[styles.input, styles.textArea]} value={form.bio} multiline onChangeText={t => setForm({...form, bio: t})} /> : <Text style={styles.readOnlyText}>{form.bio || "Aucune bio."}</Text>}
+          </View>
+          {isEditing && <TouchableOpacity style={styles.cancelBtn} onPress={() => setIsEditing(false)}><Text style={styles.cancelText}>Annuler</Text></TouchableOpacity>}
+        </View>
 
-          <Text style={styles.label}>Nom</Text>
-          <TextInput style={[styles.input, !isEditing && styles.inputDisabled]} value={form.nom} onChangeText={(t) => setForm({ ...form, nom: t })} editable={isEditing} placeholderTextColor="#64748B" />
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Associations</Text>
+          <Text style={styles.subLabel}>Demandez à rejoindre les clubs</Text>
+          <View style={styles.assoGrid}>
+            {allAssos.map((asso) => {
+              const isMember = profile?.associations?.includes(asso.id);
+              const isPending = profile?.pendingAssociations?.includes(asso.id);
+              let iconName = "add-circle-outline"; let iconColor = "#475569";
+              if (isMember) { iconName = "checkmark-circle"; iconColor = "#00C9A7"; } else if (isPending) { iconName = "time"; iconColor = "#F59E0B"; }
 
-          <Text style={styles.label}>Promotion</Text>
-          <TextInput style={[styles.input, !isEditing && styles.inputDisabled]} value={form.promo} onChangeText={(t) => setForm({ ...form, promo: t })} editable={isEditing} keyboardType="numeric" placeholderTextColor="#64748B" />
+              return (
+                <TouchableOpacity key={asso.id} onPress={() => handleAssoClick(asso.id, isMember, isPending)} style={[styles.assoCard, isMember && styles.assoCardActive, isPending && styles.assoCardPending]}>
+                  <Ionicons name={iconName as any} size={24} color={iconColor} />
+                  <View style={styles.assoInfo}>
+                    <Text style={[styles.assoName, isMember && {color: '#00C9A7'}, isPending && {color: '#F59E0B'}]}>{asso.nom}</Text>
+                    <Text style={styles.assoSport}>{isPending ? "En attente d'acceptation" : asso.sport}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
 
-          <TouchableOpacity style={[styles.button, isEditing ? styles.saveBtn : styles.editBtn]} onPress={isEditing ? handleSave : () => setIsEditing(true)}>
-            <Text style={styles.buttonText}>{isEditing ? "Enregistrer" : "Modifier le profil"}</Text>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Paramètres du compte</Text>
+          <Text style={styles.subLabel}>Gestion de la connexion</Text>
+          <TouchableOpacity style={styles.settingBtn} onPress={handleLogout}>
+            <Ionicons name="log-out-outline" size={20} color="#94A3B8" />
+            <Text style={styles.settingBtnText}>Se déconnecter</Text>
           </TouchableOpacity>
-          
-          {isEditing && (
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => setIsEditing(false)}>
-              <Text style={styles.cancelText}>Annuler</Text>
+          {!isSuperAdmin && (
+            <TouchableOpacity style={[styles.settingBtn, styles.dangerBtn]} onPress={handleDeleteAccount}>
+              <Ionicons name="trash-outline" size={20} color="#F87171" />
+              <Text style={[styles.settingBtnText, {color: '#F87171'}]}>Supprimer mon compte</Text>
             </TouchableOpacity>
           )}
         </View>
+
       </ScrollView>
       <NavBar />
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B1120' },
-  centered: { flex: 1, backgroundColor: '#0B1120', justifyContent: 'center', alignItems: 'center' },
-  scrollContent: { paddingBottom: 120 },
-  header: { alignItems: 'center', paddingVertical: 30, backgroundColor: '#1E293B' },
-  avatarContainer: { width: 100, height: 100, borderRadius: 50, backgroundColor: '#00C9A7', justifyContent: 'center', alignItems: 'center', marginBottom: 15 },
-  avatarText: { fontSize: 36, fontWeight: 'bold', color: 'white' },
-  userName: { fontSize: 24, fontWeight: 'bold', color: 'white' },
-  userPromo: { fontSize: 16, color: '#00C9A7', marginTop: 5 },
-  infoSection: { padding: 20 },
-  label: { color: '#94A3B8', fontSize: 12, fontWeight: 'bold', marginBottom: 8, textTransform: 'uppercase' },
-  input: { backgroundColor: '#1E293B', color: 'white', padding: 15, borderRadius: 12, marginBottom: 20, borderWidth: 1, borderColor: '#334155' },
-  inputDisabled: { opacity: 0.7, borderColor: 'transparent' },
-  button: { padding: 18, borderRadius: 12, alignItems: 'center', marginTop: 10 },
-  editBtn: { backgroundColor: '#334155' },
-  saveBtn: { backgroundColor: '#00C9A7' },
-  buttonText: { color: 'white', fontWeight: 'bold', fontSize: 16 },
-  cancelBtn: { marginTop: 15, alignItems: 'center' },
-  cancelText: { color: '#94A3B8' },
-  // Styles pour les puces de Club
-  clubScroll: { marginBottom: 20 },
-  clubChip: { backgroundColor: '#1E293B', paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20, marginRight: 10, borderWidth: 1, borderColor: '#334155' },
-  clubChipActive: { backgroundColor: '#00C9A7', borderColor: '#00C9A7' },
-  clubChipText: { color: '#94A3B8', fontWeight: 'bold' },
-  clubChipTextActive: { color: 'white' }
+  centered: { flex: 1, backgroundColor: '#0B1120', justifyContent: 'center' },
+  scrollContent: { paddingBottom: 100 },
+  header: { alignItems: 'center', padding: 30, backgroundColor: '#1E293B', borderBottomLeftRadius: 30, borderBottomRightRadius: 30 },
+  avatar: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#00C9A7', justifyContent: 'center', alignItems: 'center', marginBottom: 15 },
+  avatarText: { color: 'white', fontSize: 32, fontWeight: 'bold' },
+  userName: { color: 'white', fontSize: 24, fontWeight: 'bold' },
+  userEmail: { color: '#94A3B8', fontSize: 14, marginTop: 5 },
+  superAdminBadge: { backgroundColor: '#F59E0B20', color: '#F59E0B', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, marginTop: 10, fontSize: 12, fontWeight: 'bold', overflow: 'hidden' },
+  statsContainer: { flexDirection: 'row', justifyContent: 'space-around', marginHorizontal: 20, marginBottom: 10, marginTop: 20, backgroundColor: '#1E293B', padding: 20, borderRadius: 20, borderWidth: 1, borderColor: '#334155' },
+  statItem: { alignItems: 'center', flex: 1 },
+  statMiddle: { borderLeftWidth: 1, borderRightWidth: 1, borderColor: '#334155', paddingHorizontal: 10 },
+  statValue: { fontSize: 24, fontWeight: 'bold' },
+  statLabel: { color: '#94A3B8', fontSize: 12, marginTop: 4 },
+  section: { padding: 20, marginTop: 10 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
+  sectionTitle: { color: 'white', fontSize: 18, fontWeight: 'bold' },
+  editLink: { color: '#00C9A7', fontWeight: 'bold', fontSize: 16 },
+  label: { color: '#94A3B8', fontSize: 12, marginBottom: 8, textTransform: 'uppercase' },
+  subLabel: { color: '#64748B', fontSize: 13, marginBottom: 15 },
+  input: { backgroundColor: '#1E293B', color: 'white', padding: 15, borderRadius: 12, borderWidth: 1, borderColor: '#334155' },
+  readOnlyText: { color: 'white', fontSize: 16, paddingVertical: 10 },
+  inputGroup: { marginBottom: 20 },
+  textArea: { minHeight: 80, textAlignVertical: 'top' },
+  cancelBtn: { alignItems: 'center', marginTop: -10 },
+  cancelText: { color: '#F87171' },
+  assoGrid: { gap: 12 },
+  assoCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1E293B', padding: 15, borderRadius: 15, borderWidth: 1, borderColor: '#334155' },
+  assoCardActive: { borderColor: '#00C9A7', backgroundColor: '#00C9A705' },
+  assoCardPending: { borderColor: '#F59E0B', backgroundColor: '#F59E0B05' },
+  assoInfo: { marginLeft: 15 },
+  assoName: { color: 'white', fontWeight: 'bold', fontSize: 16 },
+  assoSport: { color: '#64748B', fontSize: 12 },
+  settingBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1E293B', padding: 15, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: '#334155' },
+  settingBtnText: { color: '#94A3B8', fontWeight: 'bold', fontSize: 16, marginLeft: 10 },
+  dangerBtn: { borderColor: '#F8717150', backgroundColor: '#F8717110' }
 });

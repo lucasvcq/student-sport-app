@@ -1,30 +1,71 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import NavBar from '../components/NavBar';
+import { auth } from '../firebase/firebaseConfig';
 
 export default function AdminScreen() {
+  const isSuperAdmin = auth.currentUser?.email === 'admin@academ.fr';
+
   return (
     <SafeAreaView style={styles.container}>
-      <Text style={styles.title}>Console d'Administration</Text>
+      <Text style={styles.title}>Console Admin</Text>
       
-      <View style={styles.grid}>
+      <ScrollView contentContainerStyle={styles.grid}>
+        
+        <TouchableOpacity style={styles.card} onPress={() => router.push('/manage-requests')}>
+          <Ionicons name="mail-unread" size={32} color="#EC4899" />
+          <View style={styles.cardTextContainer}>
+            <Text style={styles.cardTitle}>Demandes d'adhésion</Text>
+            <Text style={styles.cardSub}>Accepter ou refuser les étudiants</Text>
+          </View>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.card} onPress={() => router.push('/create-news')}>
+          <Ionicons name="megaphone" size={32} color="#F59E0B" />
+          <View style={styles.cardTextContainer}>
+            <Text style={styles.cardTitle}>Publier une Actualité</Text>
+            <Text style={styles.cardSub}>Annonces sur la page d'accueil</Text>
+          </View>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.card} onPress={() => router.push('/manage-stats')}>
+          <Ionicons name="stats-chart" size={32} color="#8B5CF6" />
+          <View style={styles.cardTextContainer}>
+            <Text style={styles.cardTitle}>Gérer les Statistiques</Text>
+            <Text style={styles.cardSub}>Modifier matchs et points</Text>
+          </View>
+        </TouchableOpacity>
+
         <TouchableOpacity style={styles.card} onPress={() => router.push('/create-event')}>
-          <Ionicons name="add-circle" size={40} color="#00C9A7" />
-          <Text style={styles.cardTitle}>Créer un Événement</Text>
-          <Text style={styles.cardSub}>Ajouter un match ou un entraînement</Text>
+          <Ionicons name="calendar" size={32} color="#00C9A7" />
+          <View style={styles.cardTextContainer}>
+            <Text style={styles.cardTitle}>Créer un Événement</Text>
+            <Text style={styles.cardSub}>Ajouter un match ou entraînement</Text>
+          </View>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.card} onPress={() => alert('POC: Fonctionnalité à venir')}>
-          <Ionicons name="people" size={40} color="#3B82F6" />
-          <Text style={styles.cardTitle}>Gérer les Utilisateurs</Text>
-          <Text style={styles.cardSub}>Lier les sports aux étudiants</Text>
+        <TouchableOpacity style={styles.card} onPress={() => router.push('/manage-assos')}>
+          <Ionicons name="flag" size={32} color="#10B981" />
+          <View style={styles.cardTextContainer}>
+            <Text style={styles.cardTitle}>Gérer les Assos</Text>
+            <Text style={styles.cardSub}>Ajouter, Modifier, Supprimer</Text>
+          </View>
         </TouchableOpacity>
-      </View>
 
-      {/* On rajoute la NavBar pour qu'il puisse retourner à l'Accueil */}
+        {isSuperAdmin && (
+          <TouchableOpacity style={styles.card} onPress={() => router.push('/manage-users')}>
+            <Ionicons name="shield-half" size={32} color="#3B82F6" />
+            <View style={styles.cardTextContainer}>
+              <Text style={styles.cardTitle}>Droits d'Accès</Text>
+              <Text style={styles.cardSub}>Nommer des administrateurs</Text>
+            </View>
+          </TouchableOpacity>
+        )}
+      </ScrollView>
+
       <NavBar />
     </SafeAreaView>
   );
@@ -32,9 +73,10 @@ export default function AdminScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B1120', padding: 20 },
-  title: { fontSize: 32, fontWeight: 'bold', color: 'white', marginTop: 40, marginBottom: 40 },
-  grid: { gap: 20 },
-  card: { backgroundColor: '#1E293B', padding: 25, borderRadius: 15, borderWidth: 1, borderColor: '#334155' },
-  cardTitle: { color: 'white', fontSize: 20, fontWeight: 'bold', marginTop: 15 },
-  cardSub: { color: '#94A3B8', marginTop: 5 }
+  title: { fontSize: 32, fontWeight: 'bold', color: 'white', marginTop: 20, marginBottom: 30, textAlign: 'center' },
+  grid: { gap: 15, paddingBottom: 100 },
+  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1E293B', padding: 20, borderRadius: 15, borderWidth: 1, borderColor: '#334155' },
+  cardTextContainer: { marginLeft: 15 },
+  cardTitle: { color: 'white', fontSize: 18, fontWeight: 'bold' },
+  cardSub: { color: '#94A3B8', marginTop: 5, fontSize: 13 }
 });
