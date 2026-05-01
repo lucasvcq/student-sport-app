@@ -14,9 +14,12 @@ export default function HomeScreen() {
   const [upcomingEvents, setUpcomingEvents] = useState<any[]>([]);
   const [news, setNews] = useState<any[]>([]);
 
-  const [selectedAssoMembers, setSelectedAssoMembers] = useState<any[]>([]);
+  // Modal Équipe & Stats
   const [showMembersModal, setShowMembersModal] = useState(false);
-  const [currentAssoName, setCurrentAssoName] = useState('');
+  const [currentAsso, setCurrentAsso] = useState<any>(null);
+  const [modalTab, setModalTab] = useState<'membres' | 'stats'>('membres');
+  const [selectedAssoMembers, setSelectedAssoMembers] = useState<any[]>([]);
+  const [assoHistory, setAssoHistory] = useState<any[]>([]); // Historique des matchs du club
 
   useEffect(() => {
     if (!auth.currentUser) return;
@@ -39,18 +42,16 @@ export default function HomeScreen() {
 
           const eventsQuery = query(collection(db, "events"), where("assoId", "in", assoIds), orderBy("createdAt", "desc"));
           onSnapshot(eventsQuery, (eventSnaps) => {
-            setUpcomingEvents(eventSnaps.docs.map(d => ({ id: d.id, ...d.data() })));
+            const allEvts = eventSnaps.docs.map(d => ({ id: d.id, ...d.data() }));
+            // Sur l'accueil on ne garde que les "à venir"
+            setUpcomingEvents(allEvts.filter((e: any) => e.status !== 'joue'));
           });
         } else {
           setMyAssos([]); setUpcomingEvents([]);
         }
       } else {
-        // Fallback sécurité pour les nouveaux comptes ou admin non-enregistré
-        setUserData({ prenom: 'Étudiant' });
-        setMyAssos([]); setUpcomingEvents([]);
+        setUserData({ prenom: 'Étudiant' }); setMyAssos([]); setUpcomingEvents([]);
       }
-      
-      // Fin du chargement garantie
       setLoading(false);
     });
 
@@ -58,22 +59,33 @@ export default function HomeScreen() {
   }, [auth.currentUser]);
 
   const handleRSVP = async (eventId: string, status: 'present' | 'absent') => {
-    try {
-      await updateDoc(doc(db, "events", eventId), {
-        [`presences.${auth.currentUser!.uid}`]: status
-      });
-    } catch (e) {
-      console.log("Erreur RSVP", e);
-    }
+    try { await updateDoc(doc(db, "events", eventId), { [`presences.${auth.currentUser!.uid}`]: status }); } 
+    catch (e) { console.log("Erreur RSVP", e); }
   };
 
-  const viewMembers = async (assoId: string, assoName: string) => {
-    setCurrentAssoName(assoName);
-    const q = query(collection(db, "users"), where("associations", "array-contains", assoId));
-    const snap = await getDocs(q);
-    setSelectedAssoMembers(snap.docs.map(d => d.data()));
+  const openClubSheet = async (asso: any) => {
+    setCurrentAsso(asso);
+    setModalTab('membres'); // Par défaut on montre l'équipe
+    
+    // 1. Récupérer les membres
+    const qUsers = query(collection(db, "users"), where("associations", "array-contains", asso.id));
+    const snapUsers = await getDocs(qUsers);
+    const membersData = snapUsers.docs.map(d => ({ id: d.id, ...d.data() }));
+    setSelectedAssoMembers(membersData);
+
+    // 2. Récupérer l'historique des matchs joués pour ce club
+    const qEvents = query(collection(db, "events"), where("assoId", "==", asso.id), where("status", "==", "joue"));
+    const snapEvents = await getDocs(qEvents);
+    setAssoHistory(snapEvents.docs.map(d => ({ id: d.id, ...d.data() })));
+
     setShowMembersModal(true);
   };
+
+  // --- Calcul automatique des stats du club ---
+  const nbVictoires = assoHistory.filter(e => e.resultat === 'victoire').length;
+  const nbNuls = assoHistory.filter(e => e.resultat === 'nul').length;
+  const nbDefaites = assoHistory.filter(e => e.resultat === 'defaite').length;
+  const totalMatchs = assoHistory.length;
 
   if (loading) return <View style={styles.centered}><ActivityIndicator color="#00C9A7" size="large" /></View>;
 
@@ -109,8 +121,8 @@ export default function HomeScreen() {
                   <View style={styles.assoIcon}><Ionicons name="trophy" size={24} color="white" /></View>
                   <Text style={styles.assoName}>{asso.nom}</Text>
                   <View style={styles.assoActions}>
-                    <TouchableOpacity style={styles.actionBtn} onPress={() => viewMembers(asso.id, asso.nom)}>
-                      <Ionicons name="people" size={16} color="white" />
+                    <TouchableOpacity style={styles.actionBtn} onPress={() => openClubSheet(asso)}>
+                      <Ionicons name="stats-chart" size={16} color="white" />
                     </TouchableOpacity>
                     <TouchableOpacity style={[styles.actionBtn, {backgroundColor: '#3B82F6'}]} onPress={() => router.push({ pathname: '/chat', params: { assoId: asso.id, assoNom: asso.nom } })}>
                       <Ionicons name="chatbubbles" size={16} color="white" />
@@ -151,30 +163,97 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
+      {/* MODAL FICHE CLUB (Membres + Stats) */}
       <Modal visible={showMembersModal} animationType="slide" transparent={true}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Équipe - {currentAssoName}</Text>
+              <Text style={styles.modalTitle}>{currentAsso?.nom}</Text>
               <TouchableOpacity onPress={() => setShowMembersModal(false)}>
                 <Ionicons name="close-circle" size={30} color="#F87171" />
               </TouchableOpacity>
             </View>
-            <FlatList
-              data={selectedAssoMembers}
-              keyExtractor={(item, index) => index.toString()}
-              renderItem={({ item }) => (
-                <View style={styles.memberItem}>
-                  <View style={styles.memberAvatar}>
-                    <Text style={{color:'white', fontWeight:'bold'}}>{item.prenom?.[0]}{item.nom?.[0]}</Text>
+
+            {/* Sélecteur d'onglets */}
+            <View style={styles.tabContainer}>
+              <TouchableOpacity style={[styles.tabBtn, modalTab === 'membres' && styles.tabBtnActive]} onPress={() => setModalTab('membres')}>
+                <Text style={[styles.tabText, modalTab === 'membres' && styles.tabTextActive]}>L'Équipe</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.tabBtn, modalTab === 'stats' && styles.tabBtnActive]} onPress={() => setModalTab('stats')}>
+                <Text style={[styles.tabText, modalTab === 'stats' && styles.tabTextActive]}>Stats & Historique</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* CONTENU DE L'ONGLET */}
+            {modalTab === 'membres' ? (
+              <FlatList
+                data={selectedAssoMembers}
+                keyExtractor={(item) => item.id}
+                renderItem={({ item }) => (
+                  <View style={styles.memberItem}>
+                    <View style={styles.memberAvatar}><Text style={{color:'white', fontWeight:'bold'}}>{item.prenom?.[0]}{item.nom?.[0]}</Text></View>
+                    <View>
+                      <Text style={styles.memberName}>{item.prenom} {item.nom}</Text>
+                      <Text style={styles.memberPromo}>Promo {item.promo || 'N/A'}</Text>
+                    </View>
                   </View>
-                  <View>
-                    <Text style={styles.memberName}>{item.prenom} {item.nom}</Text>
-                    <Text style={styles.memberPromo}>Promo {item.promo || 'N/A'}</Text>
+                )}
+              />
+            ) : (
+              <ScrollView>
+                {/* BLOC STATISTIQUES */}
+                <View style={styles.statsBlock}>
+                  <View style={styles.statBox}>
+                    <Text style={[styles.statNum, {color: '#3B82F6'}]}>{totalMatchs}</Text>
+                    <Text style={styles.statLabel}>Matchs</Text>
+                  </View>
+                  <View style={styles.statBox}>
+                    <Text style={[styles.statNum, {color: '#00C9A7'}]}>{nbVictoires}</Text>
+                    <Text style={styles.statLabel}>Gagnés</Text>
+                  </View>
+                  <View style={styles.statBox}>
+                    <Text style={[styles.statNum, {color: '#F87171'}]}>{nbDefaites}</Text>
+                    <Text style={styles.statLabel}>Perdus</Text>
                   </View>
                 </View>
-              )}
-            />
+
+                {/* HISTORIQUE DES MATCHS */}
+                <Text style={styles.historyTitle}>Historique des rencontres</Text>
+                {assoHistory.length === 0 ? (
+                  <Text style={{color: '#64748B', fontStyle: 'italic'}}>Aucun match joué pour le moment.</Text>
+                ) : (
+                  assoHistory.map(match => {
+                    // Trouver qui était présent à ce match précis
+                    const presentsIds = match.presences ? Object.keys(match.presences).filter(id => match.presences[id] === 'present') : [];
+                    const presentsNames = selectedAssoMembers.filter(m => presentsIds.includes(m.id)).map(m => m.prenom);
+
+                    return (
+                      <View key={match.id} style={styles.historyCard}>
+                        <View style={{flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10}}>
+                          <Text style={{color: 'white', fontWeight: 'bold'}}>{match.date}</Text>
+                          <Text style={[styles.historyScore, 
+                            match.resultat === 'victoire' ? {color: '#00C9A7'} : 
+                            match.resultat === 'defaite' ? {color: '#F87171'} : {color: '#94A3B8'}
+                          ]}>{match.score || "Joué"}</Text>
+                        </View>
+                        
+                        <View style={styles.historyPresentsBlock}>
+                          <Text style={{color: '#94A3B8', fontSize: 12, marginBottom: 5}}>Présents ({presentsNames.length}) :</Text>
+                          <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 5}}>
+                            {presentsNames.map((name, i) => (
+                              <View key={i} style={styles.presentBadge}><Text style={{color: '#00C9A7', fontSize: 10}}>{name}</Text></View>
+                            ))}
+                            {presentsNames.length === 0 && <Text style={{color: '#64748B', fontSize: 10}}>Aucun joueur listé.</Text>}
+                          </View>
+                        </View>
+                      </View>
+                    );
+                  })
+                )}
+              </ScrollView>
+            )}
+            
           </View>
         </View>
       </Modal>
@@ -211,12 +290,34 @@ const styles = StyleSheet.create({
   rsvpBtn: { padding: 10, borderRadius: 10, backgroundColor: '#0B1120', borderWidth: 1, borderColor: '#334155' },
   rsvpPresent: { backgroundColor: '#00C9A7', borderColor: '#00C9A7' },
   rsvpAbsent: { backgroundColor: '#F87171', borderColor: '#F87171' },
+  
+  // MODAL STYLES
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: '#1E293B', borderTopLeftRadius: 30, borderTopRightRadius: 30, height: '70%', padding: 25 },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  modalTitle: { color: 'white', fontSize: 20, fontWeight: 'bold' },
+  modalContent: { backgroundColor: '#1E293B', borderTopLeftRadius: 30, borderTopRightRadius: 30, height: '85%', padding: 25 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 },
+  modalTitle: { color: 'white', fontSize: 24, fontWeight: 'bold' },
+  
+  // TABS
+  tabContainer: { flexDirection: 'row', backgroundColor: '#0B1120', borderRadius: 12, padding: 5, marginBottom: 20 },
+  tabBtn: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 8 },
+  tabBtnActive: { backgroundColor: '#334155' },
+  tabText: { color: '#64748B', fontWeight: 'bold' },
+  tabTextActive: { color: 'white' },
+
+  // MEMBRES
   memberItem: { flexDirection: 'row', alignItems: 'center', marginBottom: 15, backgroundColor: '#0B1120', padding: 15, borderRadius: 12, borderWidth: 1, borderColor: '#334155' },
   memberAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#3B82F6', justifyContent: 'center', alignItems: 'center', marginRight: 15 },
   memberName: { color: 'white', fontWeight: 'bold', fontSize: 16 },
-  memberPromo: { color: '#94A3B8', fontSize: 12, marginTop: 2 }
+  memberPromo: { color: '#94A3B8', fontSize: 12, marginTop: 2 },
+
+  // STATS & HISTORIQUE
+  statsBlock: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 25, backgroundColor: '#0B1120', padding: 20, borderRadius: 15, borderWidth: 1, borderColor: '#334155' },
+  statBox: { alignItems: 'center' },
+  statNum: { fontSize: 28, fontWeight: 'bold' },
+  statLabel: { color: '#94A3B8', fontSize: 12, marginTop: 5, textTransform: 'uppercase' },
+  historyTitle: { color: 'white', fontSize: 18, fontWeight: 'bold', marginBottom: 15 },
+  historyCard: { backgroundColor: '#0B1120', padding: 15, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: '#334155' },
+  historyScore: { fontSize: 18, fontWeight: 'bold' },
+  historyPresentsBlock: { borderTopWidth: 1, borderTopColor: '#1E293B', paddingTop: 10 },
+  presentBadge: { backgroundColor: '#00C9A720', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: '#00C9A7' }
 });
