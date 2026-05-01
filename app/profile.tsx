@@ -13,15 +13,15 @@ export default function ProfileScreen() {
   const [isEditing, setIsEditing] = useState(false);
   const [profile, setProfile] = useState<any>(null);
   const [allAssos, setAllAssos] = useState<any[]>([]);
-  const [form, setForm] = useState({ nom: '', prenom: '', promo: '', bio: '' });
+  
+  // NOUVEAU : Ajout de la licence dans le formulaire
+  const [form, setForm] = useState({ nom: '', prenom: '', promo: '', bio: '', licence: '' });
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
   useEffect(() => {
     if (!auth.currentUser) return;
 
-    if (auth.currentUser.email === 'admin@icam.fr') {
-      setIsSuperAdmin(true);
-    }
+    if (auth.currentUser.email === 'admin@icam.fr') setIsSuperAdmin(true);
 
     const unsubUser = onSnapshot(doc(db, "users", auth.currentUser.uid), (snap) => {
       if (snap.exists()) {
@@ -29,11 +29,11 @@ export default function ProfileScreen() {
         setProfile(data);
         setForm({
           nom: data.nom || '', prenom: data.prenom || '',
-          promo: data.promo || '', bio: data.bio || '',
+          promo: data.promo || '', bio: data.bio || '', 
+          licence: data.licence || '' // NOUVEAU
         });
         setIsSuperAdmin(data.role === 'super_admin' || auth.currentUser?.email === 'admin@icam.fr');
       }
-      
       setLoading(false);
     });
 
@@ -58,7 +58,6 @@ export default function ProfileScreen() {
     }
   };
 
-  // LE CORRECTIF EST ICI : Remplacement de updateDoc par setDoc avec merge: true
   const handleAssoClick = async (assoId: string, isMember: boolean, isPending: boolean) => {
     const userRef = doc(db, "users", auth.currentUser!.uid);
     try {
@@ -73,7 +72,6 @@ export default function ProfileScreen() {
       }
     } catch (e) {
       if (Platform.OS === 'web') window.alert("Action impossible."); else Alert.alert("Erreur", "Action impossible.");
-      console.log(e);
     }
   };
 
@@ -110,21 +108,6 @@ export default function ProfileScreen() {
           {isSuperAdmin && <Text style={styles.superAdminBadge}>Super Admin</Text>}
         </View>
 
-        <View style={styles.statsContainer}>
-          <View style={styles.statItem}>
-            <Text style={[styles.statValue, {color: '#00C9A7'}]}>{profile?.associations?.length || 0}</Text>
-            <Text style={styles.statLabel}>Clubs</Text>
-          </View>
-          <View style={[styles.statItem, styles.statMiddle]}>
-            <Text style={[styles.statValue, {color: '#3B82F6'}]}>{profile?.matchs || 0}</Text>
-            <Text style={styles.statLabel}>Matchs</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text style={[styles.statValue, {color: '#F59E0B'}]}>{profile?.points || 0}</Text>
-            <Text style={styles.statLabel}>Points</Text>
-          </View>
-        </View>
-
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Mes Informations</Text>
@@ -132,20 +115,28 @@ export default function ProfileScreen() {
               <Text style={styles.editLink}>{isEditing ? "Enregistrer" : "Modifier"}</Text>
             </TouchableOpacity>
           </View>
+          
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Promotion</Text>
             {isEditing ? <TextInput style={styles.input} value={form.promo} onChangeText={t => setForm({...form, promo: t})} keyboardType="numeric" /> : <Text style={styles.readOnlyText}>{form.promo || "Non renseignée"}</Text>}
           </View>
+          
+          {/* NOUVEAU CHAMP LICENCE */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>N° de Licence Sportive</Text>
+            {isEditing ? <TextInput style={styles.input} value={form.licence} onChangeText={t => setForm({...form, licence: t})} placeholder="Ex: 123456789" placeholderTextColor="#64748B" /> : <Text style={styles.readOnlyText}>{form.licence || "Non renseignée"}</Text>}
+          </View>
+
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Bio</Text>
             {isEditing ? <TextInput style={[styles.input, styles.textArea]} value={form.bio} multiline onChangeText={t => setForm({...form, bio: t})} /> : <Text style={styles.readOnlyText}>{form.bio || "Aucune bio."}</Text>}
           </View>
+          
           {isEditing && <TouchableOpacity style={styles.cancelBtn} onPress={() => setIsEditing(false)}><Text style={styles.cancelText}>Annuler</Text></TouchableOpacity>}
         </View>
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Associations</Text>
-          <Text style={styles.subLabel}>Demandez à rejoindre les clubs</Text>
           <View style={styles.assoGrid}>
             {allAssos.map((asso) => {
               const isMember = profile?.associations?.includes(asso.id);
@@ -168,17 +159,10 @@ export default function ProfileScreen() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Paramètres du compte</Text>
-          <Text style={styles.subLabel}>Gestion de la connexion</Text>
           <TouchableOpacity style={styles.settingBtn} onPress={handleLogout}>
             <Ionicons name="log-out-outline" size={20} color="#94A3B8" />
             <Text style={styles.settingBtnText}>Se déconnecter</Text>
           </TouchableOpacity>
-          {!isSuperAdmin && (
-            <TouchableOpacity style={[styles.settingBtn, styles.dangerBtn]} onPress={handleDeleteAccount}>
-              <Ionicons name="trash-outline" size={20} color="#F87171" />
-              <Text style={[styles.settingBtnText, {color: '#F87171'}]}>Supprimer mon compte</Text>
-            </TouchableOpacity>
-          )}
         </View>
 
       </ScrollView>
@@ -197,11 +181,6 @@ const styles = StyleSheet.create({
   userName: { color: 'white', fontSize: 24, fontWeight: 'bold' },
   userEmail: { color: '#94A3B8', fontSize: 14, marginTop: 5 },
   superAdminBadge: { backgroundColor: '#F59E0B20', color: '#F59E0B', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, marginTop: 10, fontSize: 12, fontWeight: 'bold', overflow: 'hidden' },
-  statsContainer: { flexDirection: 'row', justifyContent: 'space-around', marginHorizontal: 20, marginBottom: 10, marginTop: 20, backgroundColor: '#1E293B', padding: 20, borderRadius: 20, borderWidth: 1, borderColor: '#334155' },
-  statItem: { alignItems: 'center', flex: 1 },
-  statMiddle: { borderLeftWidth: 1, borderRightWidth: 1, borderColor: '#334155', paddingHorizontal: 10 },
-  statValue: { fontSize: 24, fontWeight: 'bold' },
-  statLabel: { color: '#94A3B8', fontSize: 12, marginTop: 4 },
   section: { padding: 20, marginTop: 10 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   sectionTitle: { color: 'white', fontSize: 18, fontWeight: 'bold' },

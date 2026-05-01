@@ -13,9 +13,7 @@ export default function AdminScreen() {
   useEffect(() => {
     if (!auth.currentUser) return;
     
-    if (auth.currentUser.email === 'admin@icam.fr') {
-      setIsSuperAdmin(true);
-    }
+    if (auth.currentUser.email === 'admin@icam.fr') setIsSuperAdmin(true);
 
     const unsub = onSnapshot(doc(db, "users", auth.currentUser.uid), (docSnap) => {
       if (docSnap.exists()) {
@@ -40,19 +38,12 @@ export default function AdminScreen() {
           </View>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.card} onPress={() => router.push('/create-news')}>
-          <Ionicons name="megaphone" size={32} color="#F59E0B" />
+        {/* NOUVEAU BOUTON : GESTION DU CLUB */}
+        <TouchableOpacity style={styles.card} onPress={() => router.push('/manage-club')}>
+          <Ionicons name="people" size={32} color="#8B5CF6" />
           <View style={styles.cardTextContainer}>
-            <Text style={styles.cardTitle}>Publier une Actualité</Text>
-            <Text style={styles.cardSub}>Annonces sur la page d'accueil</Text>
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.card} onPress={() => router.push('/manage-stats')}>
-          <Ionicons name="stats-chart" size={32} color="#8B5CF6" />
-          <View style={styles.cardTextContainer}>
-            <Text style={styles.cardTitle}>Gérer les Statistiques</Text>
-            <Text style={styles.cardSub}>Modifier matchs et points</Text>
+            <Text style={styles.cardTitle}>Gérer mon Asso</Text>
+            <Text style={styles.cardSub}>Membres, Licences et Matchs</Text>
           </View>
         </TouchableOpacity>
 
@@ -64,11 +55,19 @@ export default function AdminScreen() {
           </View>
         </TouchableOpacity>
 
+        <TouchableOpacity style={styles.card} onPress={() => router.push('/create-news')}>
+          <Ionicons name="megaphone" size={32} color="#F59E0B" />
+          <View style={styles.cardTextContainer}>
+            <Text style={styles.cardTitle}>Publier une Actualité</Text>
+            <Text style={styles.cardSub}>Annonces sur la page d'accueil</Text>
+          </View>
+        </TouchableOpacity>
+
         <TouchableOpacity style={styles.card} onPress={() => router.push('/manage-assos')}>
           <Ionicons name="flag" size={32} color="#10B981" />
           <View style={styles.cardTextContainer}>
             <Text style={styles.cardTitle}>Gérer les Assos</Text>
-            <Text style={styles.cardSub}>Ajouter, Modifier, Supprimer</Text>
+            <Text style={styles.cardSub}>Créer ou Modifier les clubs</Text>
           </View>
         </TouchableOpacity>
 

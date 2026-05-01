@@ -17,7 +17,8 @@ export default function RootLayout() {
         <Stack.Screen name="manage-requests" />
         <Stack.Screen name="chat" />
         <Stack.Screen name="create-news" />
-        <Stack.Screen name="manage-stats" />
+        {/* NOUVEAU NOM DE LA PAGE */}
+        <Stack.Screen name="manage-club" /> 
       </Stack>
     </SafeAreaProvider>
   );
