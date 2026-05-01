@@ -14,15 +14,19 @@ export default function EventsScreen() {
 
   useEffect(() => {
     if (!auth.currentUser) return;
-    if (auth.currentUser.email === 'admin@academ.fr') {
+
+    if (auth.currentUser.email === 'admin@icam.fr') {
       setIsAdmin(true);
-      return;
     }
+
     const unsubUser = onSnapshot(doc(db, "users", auth.currentUser.uid), (docSnap) => {
-      if (docSnap.exists()) setIsAdmin(docSnap.data().role === 'admin');
+      if (docSnap.exists()) {
+        const role = docSnap.data().role;
+        setIsAdmin(role === 'admin' || role === 'super_admin' || auth.currentUser?.email === 'admin@icam.fr');
+      }
     });
     return unsubUser;
-  }, []);
+  }, [auth.currentUser]);
 
   useEffect(() => {
     const q = query(collection(db, "events"), orderBy("createdAt", "desc"));

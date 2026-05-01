@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { deleteUser, signOut } from 'firebase/auth';
-import { arrayRemove, arrayUnion, collection, doc, getDocs, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, collection, doc, getDocs, onSnapshot, setDoc } from 'firebase/firestore';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,11 +14,15 @@ export default function ProfileScreen() {
   const [profile, setProfile] = useState<any>(null);
   const [allAssos, setAllAssos] = useState<any[]>([]);
   const [form, setForm] = useState({ nom: '', prenom: '', promo: '', bio: '' });
-
-  const isSuperAdmin = auth.currentUser?.email === 'admin@academ.fr';
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
   useEffect(() => {
     if (!auth.currentUser) return;
+
+    if (auth.currentUser.email === 'admin@icam.fr') {
+      setIsSuperAdmin(true);
+    }
+
     const unsubUser = onSnapshot(doc(db, "users", auth.currentUser.uid), (snap) => {
       if (snap.exists()) {
         const data = snap.data();
@@ -27,7 +31,9 @@ export default function ProfileScreen() {
           nom: data.nom || '', prenom: data.prenom || '',
           promo: data.promo || '', bio: data.bio || '',
         });
+        setIsSuperAdmin(data.role === 'super_admin' || auth.currentUser?.email === 'admin@icam.fr');
       }
+      
       setLoading(false);
     });
 
@@ -38,7 +44,7 @@ export default function ProfileScreen() {
 
     fetchAssos();
     return unsubUser;
-  }, []);
+  }, [auth.currentUser]);
 
   const handleSaveInfo = async () => {
     try {
@@ -56,16 +62,17 @@ export default function ProfileScreen() {
     const userRef = doc(db, "users", auth.currentUser!.uid);
     try {
       if (Platform.OS === 'web') {
-        if (isMember) { if (window.confirm("Quitter cette association ?")) await updateDoc(userRef, { associations: arrayRemove(assoId) }); } 
-        else if (isPending) { if (window.confirm("Retirer votre demande ?")) await updateDoc(userRef, { pendingAssociations: arrayRemove(assoId) }); } 
-        else { if (window.confirm("Envoyer une demande d'adhésion ?")) await updateDoc(userRef, { pendingAssociations: arrayUnion(assoId) }); }
+        if (isMember) { if (window.confirm("Quitter cette association ?")) await setDoc(userRef, { associations: arrayRemove(assoId) }, { merge: true }); } 
+        else if (isPending) { if (window.confirm("Retirer votre demande ?")) await setDoc(userRef, { pendingAssociations: arrayRemove(assoId) }, { merge: true }); } 
+        else { if (window.confirm("Envoyer une demande d'adhésion ?")) await setDoc(userRef, { pendingAssociations: arrayUnion(assoId) }, { merge: true }); }
       } else {
-        if (isMember) Alert.alert("Quitter", "Quitter l'association ?", [{ text: "Annuler", style: "cancel" }, { text: "Quitter", style: "destructive", onPress: () => updateDoc(userRef, { associations: arrayRemove(assoId) }) }]);
-        else if (isPending) Alert.alert("Annuler", "Retirer votre demande ?", [{ text: "Non", style: "cancel" }, { text: "Oui", style: "destructive", onPress: () => updateDoc(userRef, { pendingAssociations: arrayRemove(assoId) }) }]);
-        else Alert.alert("Rejoindre", "Envoyer une demande ?", [{ text: "Annuler", style: "cancel" }, { text: "Envoyer", onPress: () => updateDoc(userRef, { pendingAssociations: arrayUnion(assoId) }) }]);
+        if (isMember) Alert.alert("Quitter", "Quitter l'association ?", [{ text: "Annuler", style: "cancel" }, { text: "Quitter", style: "destructive", onPress: () => setDoc(userRef, { associations: arrayRemove(assoId) }, { merge: true }) }]);
+        else if (isPending) Alert.alert("Annuler", "Retirer votre demande ?", [{ text: "Non", style: "cancel" }, { text: "Oui", style: "destructive", onPress: () => setDoc(userRef, { pendingAssociations: arrayRemove(assoId) }, { merge: true }) }]);
+        else Alert.alert("Rejoindre", "Envoyer une demande ?", [{ text: "Annuler", style: "cancel" }, { text: "Envoyer", onPress: () => setDoc(userRef, { pendingAssociations: arrayUnion(assoId) }, { merge: true }) }]);
       }
     } catch (e) {
       if (Platform.OS === 'web') window.alert("Action impossible."); else Alert.alert("Erreur", "Action impossible.");
+      console.log("Erreur Asso:", e);
     }
   };
 
@@ -96,8 +103,8 @@ export default function ProfileScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         
         <View style={styles.header}>
-          <View style={styles.avatar}><Text style={styles.avatarText}>{form.prenom?.charAt(0)}{form.nom?.charAt(0)}</Text></View>
-          <Text style={styles.userName}>{form.prenom} {form.nom}</Text>
+          <View style={styles.avatar}><Text style={styles.avatarText}>{form.prenom?.charAt(0) || ''}{form.nom?.charAt(0) || ''}</Text></View>
+          <Text style={styles.userName}>{form.prenom || 'Étudiant'} {form.nom}</Text>
           <Text style={styles.userEmail}>{auth.currentUser?.email}</Text>
           {isSuperAdmin && <Text style={styles.superAdminBadge}>Super Admin</Text>}
         </View>

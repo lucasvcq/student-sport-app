@@ -14,7 +14,6 @@ export default function HomeScreen() {
   const [upcomingEvents, setUpcomingEvents] = useState<any[]>([]);
   const [news, setNews] = useState<any[]>([]);
 
-  // Modal Équipe
   const [selectedAssoMembers, setSelectedAssoMembers] = useState<any[]>([]);
   const [showMembersModal, setShowMembersModal] = useState(false);
   const [currentAssoName, setCurrentAssoName] = useState('');
@@ -45,12 +44,18 @@ export default function HomeScreen() {
         } else {
           setMyAssos([]); setUpcomingEvents([]);
         }
-        setLoading(false);
+      } else {
+        // Fallback sécurité pour les nouveaux comptes ou admin non-enregistré
+        setUserData({ prenom: 'Étudiant' });
+        setMyAssos([]); setUpcomingEvents([]);
       }
+      
+      // Fin du chargement garantie
+      setLoading(false);
     });
 
     return () => { unsubUser(); unsubNews(); };
-  }, []);
+  }, [auth.currentUser]);
 
   const handleRSVP = async (eventId: string, status: 'present' | 'absent') => {
     try {
@@ -146,7 +151,6 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
-      {/* Modal Réparée */}
       <Modal visible={showMembersModal} animationType="slide" transparent={true}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>

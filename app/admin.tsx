@@ -1,20 +1,37 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React from 'react';
+import { doc, onSnapshot } from 'firebase/firestore';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import NavBar from '../components/NavBar';
-import { auth } from '../firebase/firebaseConfig';
+import { auth, db } from '../firebase/firebaseConfig';
 
 export default function AdminScreen() {
-  const isSuperAdmin = auth.currentUser?.email === 'admin@academ.fr';
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+
+  useEffect(() => {
+    if (!auth.currentUser) return;
+    
+    if (auth.currentUser.email === 'admin@icam.fr') {
+      setIsSuperAdmin(true);
+    }
+
+    const unsub = onSnapshot(doc(db, "users", auth.currentUser.uid), (docSnap) => {
+      if (docSnap.exists()) {
+        const role = docSnap.data().role;
+        setIsSuperAdmin(role === 'super_admin' || auth.currentUser?.email === 'admin@icam.fr');
+      }
+    });
+    
+    return unsub;
+  }, [auth.currentUser]);
 
   return (
     <SafeAreaView style={styles.container}>
       <Text style={styles.title}>Console Admin</Text>
       
       <ScrollView contentContainerStyle={styles.grid}>
-        
         <TouchableOpacity style={styles.card} onPress={() => router.push('/manage-requests')}>
           <Ionicons name="mail-unread" size={32} color="#EC4899" />
           <View style={styles.cardTextContainer}>

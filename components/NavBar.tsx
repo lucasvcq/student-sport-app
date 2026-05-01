@@ -5,7 +5,6 @@ import React, { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { auth, db } from '../firebase/firebaseConfig';
 
-// On a retiré 'settings'
 type RouteName = 'home' | 'events' | 'profile' | 'admin';
 
 export default function NavBar() {
@@ -15,17 +14,21 @@ export default function NavBar() {
   useEffect(() => {
     if (!auth.currentUser) return;
     
-    if (auth.currentUser.email === 'admin@academ.fr') {
+    // 1. Droit instantané pour le Super Admin
+    if (auth.currentUser.email === 'admin@icam.fr') {
       setIsAdmin(true);
-      return;
     }
 
+    // 2. Vérification en base de données pour les autres
     const unsub = onSnapshot(doc(db, "users", auth.currentUser.uid), (docSnap) => {
-      if (docSnap.exists()) setIsAdmin(docSnap.data().role === 'admin');
+      if (docSnap.exists()) {
+        const role = docSnap.data().role;
+        setIsAdmin(role === 'admin' || role === 'super_admin' || auth.currentUser?.email === 'admin@icam.fr');
+      }
     });
 
     return unsub;
-  }, []);
+  }, [auth.currentUser]); // <-- Le fix du chargement web est ici
 
   if (pathname === '/' || pathname.includes('create-event') || pathname.includes('edit-event')) return null; 
 

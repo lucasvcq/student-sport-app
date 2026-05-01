@@ -6,7 +6,7 @@ import { Alert, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { db } from '../firebase/firebaseConfig';
 
-const SUPER_ADMIN_EMAIL = 'admin@academ.fr';
+const SUPER_ADMIN_EMAIL = 'admin@icam.fr';
 
 export default function ManageUsers() {
   const [users, setUsers] = useState<any[]>([]);
@@ -19,9 +19,9 @@ export default function ManageUsers() {
   }, []);
 
   const toggleAdminRole = async (user: any) => {
-    // Sécurité front-end pour protéger le Super Admin
-    if (user.email === SUPER_ADMIN_EMAIL) {
-      return Alert.alert("Interdit", "Ce compte est le Super Administrateur et ne peut pas être modifié.");
+    // Sécurité : On protège le compte si son email est admin@icam.fr OU si son rôle en base est super_admin
+    if (user.email === SUPER_ADMIN_EMAIL || user.role === 'super_admin') {
+      return Alert.alert("Interdit", "Ce compte est un Super Administrateur intouchable.");
     }
 
     const newRole = user.role === 'admin' ? 'user' : 'admin';
@@ -47,7 +47,7 @@ export default function ManageUsers() {
         keyExtractor={item => item.id}
         contentContainerStyle={{padding: 15}}
         renderItem={({ item }) => {
-          const isSuperAdmin = item.email === SUPER_ADMIN_EMAIL;
+          const isSuperAdmin = item.email === SUPER_ADMIN_EMAIL || item.role === 'super_admin';
           const isAdmin = item.role === 'admin' || isSuperAdmin;
 
           return (

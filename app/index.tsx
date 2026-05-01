@@ -5,7 +5,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { auth, db } from '../firebase/firebaseConfig';
 
-const ADMIN_EMAIL = "admin@academ.fr";
+const ADMIN_EMAIL = "admin@icam.fr";
 
 export default function AuthScreen() {
   const [isLogin, setIsLogin] = useState(true);
