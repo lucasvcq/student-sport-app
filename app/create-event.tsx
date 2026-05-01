@@ -1,114 +1,125 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { addDoc, collection, getDocs, query, where } from 'firebase/firestore';
+import { addDoc, collection, doc, getDocs, onSnapshot } from 'firebase/firestore';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { db } from '../firebase/firebaseConfig';
+import { auth, db } from '../firebase/firebaseConfig';
 
-export default function CreateEvent() {
+export default function CreateEventScreen() {
   const [allAssos, setAllAssos] = useState<any[]>([]);
   const [selectedAsso, setSelectedAsso] = useState<any>(null);
-  const [players, setPlayers] = useState<any[]>([]);
-  const [selectedPlayers, setSelectedPlayers] = useState<string[]>([]);
   const [form, setForm] = useState({ date: '', heure: '', lieu: '' });
   const [loading, setLoading] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
   useEffect(() => {
-    const fetchInitial = async () => {
-      const snap = await getDocs(collection(db, "associations"));
-      setAllAssos(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    };
-    fetchInitial();
+    if (!auth.currentUser) return;
+
+    const unsubUser = onSnapshot(doc(db, "users", auth.currentUser.uid), async (snap) => {
+      if (snap.exists()) {
+        const roleData = snap.data();
+        const isSuper = roleData.role === 'super_admin' || auth.currentUser?.email === 'admin@icam.fr';
+        setIsSuperAdmin(isSuper);
+
+        if (!isSuper && roleData.adminAssoId) {
+          setSelectedAsso({ id: roleData.adminAssoId, nom: roleData.adminAssoNom });
+        } else {
+          const snapAssos = await getDocs(collection(db, "associations"));
+          setAllAssos(snapAssos.docs.map(d => ({ id: d.id, ...d.data() })));
+        }
+      }
+    });
+
+    return unsubUser;
   }, []);
 
-  const handleSelectAsso = async (asso: any) => {
-    setSelectedAsso(asso);
+  const handleCreate = async () => {
+    if (!selectedAsso || !form.date || !form.heure || !form.lieu) {
+      return Alert.alert("Erreur", "Tous les champs sont obligatoires.");
+    }
+
     setLoading(true);
-    const q = query(collection(db, "users"), where("associations", "array-contains", asso.id));
-    const snap = await getDocs(q);
-    setPlayers(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    setSelectedPlayers([]);
-    setLoading(false);
-  };
-
-  const publishEvent = async () => {
-    if (!selectedAsso || selectedPlayers.length === 0) return Alert.alert("Erreur", "Sélectionnez une asso et au moins un joueur.");
-    
-    // On fabrique le tableau des NOMS pour l'affichage facile dans events.tsx
-    const selectedPlayerNames = players
-      .filter(p => selectedPlayers.includes(p.id))
-      .map(p => `${p.prenom} ${p.nom}`);
-
     try {
       await addDoc(collection(db, "events"), {
         assoId: selectedAsso.id,
-        assoNom: selectedAsso.nom || 'Asso sans nom',
-        sport: selectedAsso.sport || 'Non défini', // <-- LA CORRECTION DU CRASH EST LÀ
-        ...form,
-        joueursIds: selectedPlayers,     // Pour la base de données
-        joueurs: selectedPlayerNames,    // Pour l'affichage
+        assoNom: selectedAsso.nom,
+        date: form.date,
+        heure: form.heure,
+        lieu: form.lieu,
+        joueursIds: [],
+        presences: {},
         createdAt: new Date().toISOString()
       });
+      Alert.alert("Succès", "Événement programmé !");
       router.back();
-    } catch (error) {
-      console.log(error);
+    } catch (e) {
       Alert.alert("Erreur", "Impossible de créer l'événement.");
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <SafeAreaView style={{flex:1, backgroundColor:'#0B1120'}}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={{padding: 5}}><Ionicons name="arrow-back" size={24} color="white" /></TouchableOpacity>
-        <Text style={styles.title}>Nouvel Événement</Text>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}><Ionicons name="arrow-back" size={24} color="white" /></TouchableOpacity>
+        <Text style={styles.title}>Nouveau Match</Text>
       </View>
 
-      <ScrollView style={{padding:20}}>
-        <Text style={styles.label}>1. Choisir l'Association</Text>
-        <ScrollView horizontal style={{marginBottom: 20}}>
-          {allAssos.map(asso => (
-            <TouchableOpacity key={asso.id} style={[styles.chip, selectedAsso?.id === asso.id && styles.chipActive]} onPress={() => handleSelectAsso(asso)}>
-              <Text style={{color:'white'}}>{asso.nom}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
-        {selectedAsso && (
+      <ScrollView contentContainerStyle={styles.form}>
+        
+        {isSuperAdmin ? (
           <>
-            <Text style={styles.label}>2. Infos Match</Text>
-            <TextInput style={styles.input} placeholder="Date (ex: 12/05/2026)" placeholderTextColor="#64748B" onChangeText={t => setForm({...form, date: t})} />
-            <TextInput style={styles.input} placeholder="Heure (ex: 14:00)" placeholderTextColor="#64748B" onChangeText={t => setForm({...form, heure: t})} />
-            <TextInput style={styles.input} placeholder="Lieu" placeholderTextColor="#64748B" onChangeText={t => setForm({...form, lieu: t})} />
-
-            <Text style={styles.label}>3. Convoquer les joueurs ({players.length})</Text>
-            {loading ? <ActivityIndicator color="#00C9A7" /> : players.map(p => {
-              const isSelected = selectedPlayers.includes(p.id);
-              return (
-                <TouchableOpacity key={p.id} style={[styles.player, isSelected && styles.playerActive]} onPress={() => setSelectedPlayers(isSelected ? selectedPlayers.filter(id => id !== p.id) : [...selectedPlayers, p.id])}>
-                  <Ionicons name={isSelected ? "checkmark-circle" : "ellipse-outline"} size={20} color={isSelected ? "#00C9A7" : "#64748B"} style={{marginRight: 10}} />
-                  <Text style={{color: isSelected ? 'white' : '#94A3B8'}}>{p.prenom} {p.nom}</Text>
+            <Text style={styles.label}>Équipe concernée</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.assoScroll}>
+              {allAssos.map(asso => (
+                <TouchableOpacity key={asso.id} style={[styles.chip, selectedAsso?.id === asso.id && styles.chipActive]} onPress={() => setSelectedAsso(asso)}>
+                  <Text style={[styles.chipText, selectedAsso?.id === asso.id && styles.chipTextActive]}>{asso.nom}</Text>
                 </TouchableOpacity>
-              );
-            })}
-            
-            <TouchableOpacity style={styles.publish} onPress={publishEvent}><Text style={{color:'white', fontWeight:'bold'}}>PUBLIER L'ÉVÉNEMENT</Text></TouchableOpacity>
-            <View style={{height: 50}} />
+              ))}
+            </ScrollView>
           </>
+        ) : (
+          <View style={styles.lockedAssoBox}>
+            <Text style={styles.lockedLabel}>Événement créé pour :</Text>
+            <Text style={styles.lockedAssoName}>{selectedAsso?.nom}</Text>
+          </View>
         )}
+
+        <Text style={styles.label}>Date (ex: 12/04/2026)</Text>
+        <TextInput style={styles.input} placeholder="JJ/MM/AAAA" placeholderTextColor="#64748B" value={form.date} onChangeText={t => setForm({...form, date: t})} />
+
+        <Text style={styles.label}>Heure (ex: 18h30)</Text>
+        <TextInput style={styles.input} placeholder="HH:MM" placeholderTextColor="#64748B" value={form.heure} onChangeText={t => setForm({...form, heure: t})} />
+
+        <Text style={styles.label}>Lieu</Text>
+        <TextInput style={styles.input} placeholder="Stade, Gymnase..." placeholderTextColor="#64748B" value={form.lieu} onChangeText={t => setForm({...form, lieu: t})} />
+
+        <TouchableOpacity style={styles.publishBtn} onPress={handleCreate} disabled={loading}>
+          {loading ? <ActivityIndicator color="white" /> : <Text style={styles.publishText}>CRÉER L'ÉVÉNEMENT</Text>}
+        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#0B1120' },
   header: { flexDirection: 'row', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#1E293B' },
-  title: { color: 'white', fontSize: 20, fontWeight: 'bold', marginLeft: 15 },
-  label: { color: '#00C9A7', fontWeight: 'bold', marginBottom: 10, marginTop: 10 },
-  chip: { padding: 12, backgroundColor: '#1E293B', borderRadius: 10, marginRight: 10, borderWidth: 1, borderColor: '#334155' },
+  backBtn: { padding: 5, marginRight: 15 },
+  title: { fontSize: 20, fontWeight: 'bold', color: 'white' },
+  form: { padding: 20 },
+  label: { color: '#94A3B8', fontSize: 12, marginBottom: 8, textTransform: 'uppercase', marginTop: 10 },
+  lockedAssoBox: { backgroundColor: '#00C9A715', padding: 15, borderRadius: 12, marginBottom: 20, borderWidth: 1, borderColor: '#00C9A750' },
+  lockedLabel: { color: '#94A3B8', fontSize: 12, marginBottom: 5 },
+  lockedAssoName: { color: '#00C9A7', fontSize: 18, fontWeight: 'bold' },
+  assoScroll: { marginBottom: 20, flexGrow: 0 },
+  chip: { backgroundColor: '#1E293B', paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12, marginRight: 10, borderWidth: 1, borderColor: '#334155' },
   chipActive: { backgroundColor: '#00C9A7', borderColor: '#00C9A7' },
-  input: { backgroundColor: '#1E293B', color: 'white', padding: 15, borderRadius: 10, marginBottom: 10, borderWidth: 1, borderColor: '#334155' },
-  player: { flexDirection: 'row', alignItems: 'center', padding: 15, backgroundColor: '#1E293B', borderRadius: 10, marginBottom: 5, borderWidth: 1, borderColor: '#334155' },
-  playerActive: { borderColor: '#00C9A7', backgroundColor: '#00C9A720' },
-  publish: { backgroundColor: '#00C9A7', padding: 20, borderRadius: 15, marginTop: 30, alignItems: 'center' }
+  chipText: { color: '#94A3B8', fontWeight: 'bold' },
+  chipTextActive: { color: 'white' },
+  input: { backgroundColor: '#1E293B', color: 'white', padding: 15, borderRadius: 12, borderWidth: 1, borderColor: '#334155', marginBottom: 20 },
+  publishBtn: { backgroundColor: '#00C9A7', padding: 20, borderRadius: 15, alignItems: 'center', marginTop: 10 },
+  publishText: { color: 'white', fontWeight: 'bold', fontSize: 16 }
 });

@@ -58,6 +58,7 @@ export default function ProfileScreen() {
     }
   };
 
+  // LE CORRECTIF EST ICI : Remplacement de updateDoc par setDoc avec merge: true
   const handleAssoClick = async (assoId: string, isMember: boolean, isPending: boolean) => {
     const userRef = doc(db, "users", auth.currentUser!.uid);
     try {
@@ -72,7 +73,7 @@ export default function ProfileScreen() {
       }
     } catch (e) {
       if (Platform.OS === 'web') window.alert("Action impossible."); else Alert.alert("Erreur", "Action impossible.");
-      console.log("Erreur Asso:", e);
+      console.log(e);
     }
   };
 
@@ -103,8 +104,8 @@ export default function ProfileScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         
         <View style={styles.header}>
-          <View style={styles.avatar}><Text style={styles.avatarText}>{form.prenom?.charAt(0) || ''}{form.nom?.charAt(0) || ''}</Text></View>
-          <Text style={styles.userName}>{form.prenom || 'Étudiant'} {form.nom}</Text>
+          <View style={styles.avatar}><Text style={styles.avatarText}>{form.prenom?.charAt(0) || 'E'}{form.nom?.charAt(0) || 'T'}</Text></View>
+          <Text style={styles.userName}>{form.prenom || 'Nouvel'} {form.nom || 'Étudiant'}</Text>
           <Text style={styles.userEmail}>{auth.currentUser?.email}</Text>
           {isSuperAdmin && <Text style={styles.superAdminBadge}>Super Admin</Text>}
         </View>
