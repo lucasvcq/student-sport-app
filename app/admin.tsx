@@ -80,6 +80,7 @@ export default function AdminScreen() {
             </View>
           </TouchableOpacity>
         )}
+
       </ScrollView>
 
       <NavBar />
@@ -88,11 +89,11 @@ export default function AdminScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B1120', padding: 20 },
-  title: { fontSize: 32, fontWeight: 'bold', color: 'white', marginTop: 20, marginBottom: 30, textAlign: 'center' },
-  grid: { gap: 15, paddingBottom: 100 },
+  container: { flex: 1, backgroundColor: '#0B1120' },
+  title: { fontSize: 32, fontWeight: 'bold', color: 'white', marginTop: 50, marginBottom: 30, textAlign: 'center' },
+  grid: { gap: 15, paddingBottom: 100, padding : 20 },
   card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1E293B', padding: 20, borderRadius: 15, borderWidth: 1, borderColor: '#334155' },
-  cardTextContainer: { marginLeft: 15 },
+  cardTextContainer: { marginLeft: 20 },
   cardTitle: { color: 'white', fontSize: 18, fontWeight: 'bold' },
   cardSub: { color: '#94A3B8', marginTop: 5, fontSize: 13 }
 });

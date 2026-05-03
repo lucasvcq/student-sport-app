@@ -129,7 +129,7 @@ export default function ProfileScreen() {
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Bio</Text>
-            {isEditing ? <TextInput style={[styles.input, styles.textArea]} value={form.bio} multiline onChangeText={t => setForm({...form, bio: t})} /> : <Text style={styles.readOnlyText}>{form.bio || "Aucune bio."}</Text>}
+            {isEditing ? <TextInput style={[styles.input, styles.textArea]} value={form.bio} multiline onChangeText={t => setForm({...form, bio: t})} /> : <Text style={styles.readOnlyText}>{form.bio || "Aucune bio"}</Text>}
           </View>
           
           {isEditing && <TouchableOpacity style={styles.cancelBtn} onPress={() => setIsEditing(false)}><Text style={styles.cancelText}>Annuler</Text></TouchableOpacity>}
@@ -175,15 +175,15 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B1120' },
   centered: { flex: 1, backgroundColor: '#0B1120', justifyContent: 'center' },
   scrollContent: { paddingBottom: 100 },
-  header: { alignItems: 'center', padding: 30, backgroundColor: '#1E293B', borderBottomLeftRadius: 30, borderBottomRightRadius: 30 },
+  header: { alignItems: 'center', padding: 30, backgroundColor: '#1E293B', borderRadius: 30, marginTop: 20},
   avatar: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#00C9A7', justifyContent: 'center', alignItems: 'center', marginBottom: 15 },
   avatarText: { color: 'white', fontSize: 32, fontWeight: 'bold' },
   userName: { color: 'white', fontSize: 24, fontWeight: 'bold' },
   userEmail: { color: '#94A3B8', fontSize: 14, marginTop: 5 },
   superAdminBadge: { backgroundColor: '#F59E0B20', color: '#F59E0B', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, marginTop: 10, fontSize: 12, fontWeight: 'bold', overflow: 'hidden' },
   section: { padding: 20, marginTop: 10 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  sectionTitle: { color: 'white', fontSize: 18, fontWeight: 'bold' },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sectionTitle: { color: 'white', fontSize: 18, fontWeight: 'bold', marginBottom: 20 },
   editLink: { color: '#00C9A7', fontWeight: 'bold', fontSize: 16 },
   label: { color: '#94A3B8', fontSize: 12, marginBottom: 8, textTransform: 'uppercase' },
   subLabel: { color: '#64748B', fontSize: 13, marginBottom: 15 },
@@ -194,13 +194,13 @@ const styles = StyleSheet.create({
   cancelBtn: { alignItems: 'center', marginTop: -10 },
   cancelText: { color: '#F87171' },
   assoGrid: { gap: 12 },
-  assoCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1E293B', padding: 15, borderRadius: 15, borderWidth: 1, borderColor: '#334155' },
+  assoCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1E293B', padding: 20, borderRadius: 15, borderWidth: 1, borderColor: '#334155' },
   assoCardActive: { borderColor: '#00C9A7', backgroundColor: '#00C9A705' },
   assoCardPending: { borderColor: '#F59E0B', backgroundColor: '#F59E0B05' },
   assoInfo: { marginLeft: 15 },
   assoName: { color: 'white', fontWeight: 'bold', fontSize: 16 },
   assoSport: { color: '#64748B', fontSize: 12 },
-  settingBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1E293B', padding: 15, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: '#334155' },
+  settingBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1E293B', padding: 20, borderRadius: 15, marginBottom: 10, borderWidth: 1, borderColor: '#334155' },
   settingBtnText: { color: '#94A3B8', fontWeight: 'bold', fontSize: 16, marginLeft: 10 },
   dangerBtn: { borderColor: '#F8717150', backgroundColor: '#F8717110' }
 });

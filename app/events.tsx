@@ -134,9 +134,9 @@ export default function EventsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B1120' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20 },
-  pageTitle: { fontSize: 28, fontWeight: 'bold', color: 'white' },
-  createBtn: { flexDirection: 'row', backgroundColor: '#00C9A7', paddingHorizontal: 15, paddingVertical: 8, borderRadius: 20, alignItems: 'center' },
-  createBtnText: { color: 'white', fontWeight: 'bold', marginLeft: 5 },
+  pageTitle: { fontSize: 28, fontWeight: 'bold', color: 'white', marginTop: 20 },
+  createBtn: { flexDirection: 'row', backgroundColor: '#00C9A7', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 20, alignItems: 'center', marginTop: 20 },
+  createBtnText: { color: 'white', fontWeight: 'bold', marginLeft: 2 },
   scrollContent: { padding: 20, paddingBottom: 100 },
   emptyText: { color: '#64748B', textAlign: 'center', marginTop: 50, fontSize: 16 },
   eventCard: { backgroundColor: '#1E293B', borderRadius: 15, padding: 20, marginBottom: 20, borderWidth: 1, borderColor: '#334155' },

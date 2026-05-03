@@ -58,7 +58,7 @@ export default function NavBar() {
 }
 
 const styles = StyleSheet.create({
-  container: { flexDirection: 'row', backgroundColor: '#1E293B', paddingTop: 12, paddingBottom: Platform.OS === 'ios' ? 30 : 20, borderTopWidth: 1, borderTopColor: '#334155', position: 'absolute', bottom: 0, width: '100%', justifyContent: 'space-around' },
-  tab: { alignItems: 'center', flex: 1 },
-  label: { fontSize: 10, marginTop: 4, fontWeight: '600' }
+  container: { flexDirection: 'row', backgroundColor: '#1E293B', paddingTop: 12, paddingBottom: Platform.OS === 'ios' ? 30 : 20, borderTopWidth: 1, borderTopColor: '#334155', position: 'absolute', bottom: 0, width: '100%' },
+  tab: { alignItems: 'center', justifyContent: 'center', flex: 1 },
+  label: { fontSize: 10, marginTop: 4, fontWeight: '500' }
 });

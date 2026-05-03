@@ -100,7 +100,7 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
-          <Text style={styles.welcome}>Salut, {userData?.prenom} ! 👋</Text>
+          <Text style={styles.welcome}>Bienvenue {userData?.prenom}</Text>
         </View>
 
         {news.length > 0 && (
@@ -286,11 +286,11 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B1120' },
+  container: { flex: 1, backgroundColor: '#0B1120', width: '100%' },
   centered: { flex: 1, backgroundColor: '#0B1120', justifyContent: 'center' },
   scrollContent: { padding: 20, paddingBottom: 100 },
-  header: { marginBottom: 20, marginTop: 10 },
-  welcome: { fontSize: 28, fontWeight: 'bold', color: 'white' },
+  header: { marginBottom: 30, marginTop: 20 },
+  welcome: { fontSize: 30, fontWeight: 'bold', color: 'white' },
   section: { marginBottom: 30 },
   sectionTitle: { color: 'white', fontSize: 20, fontWeight: 'bold', marginBottom: 15 },
   newsContainer: { marginBottom: 25 },
