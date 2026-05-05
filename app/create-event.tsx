@@ -1,125 +1,918 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { addDoc, collection, doc, getDocs, onSnapshot } from 'firebase/firestore';
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import {
+  addDoc,
+  collection,
+  doc,
+  getDocs,
+  onSnapshot,
+} from 'firebase/firestore';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { auth, db } from '../firebase/firebaseConfig';
 
 export default function CreateEventScreen() {
   const [allAssos, setAllAssos] = useState<any[]>([]);
   const [selectedAsso, setSelectedAsso] = useState<any>(null);
-  const [form, setForm] = useState({ date: '', heure: '', lieu: '' });
+
+  const [form, setForm] = useState({
+    titre: '',
+    date: '',
+    heure: '',
+    duree: '',
+    lieu: '',
+  });
+
   const [loading, setLoading] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+
+  const [showTitleDropdown, setShowTitleDropdown] = useState(false);
+  const [showCalendarModal, setShowCalendarModal] = useState(false);
+  const [showTimeModal, setShowTimeModal] = useState(false);
+  const [showDurationModal, setShowDurationModal] = useState(false);
+
+  const [calendarDate, setCalendarDate] = useState(new Date());
+
+  const [selectedHour, setSelectedHour] = useState('18');
+  const [selectedMinute, setSelectedMinute] = useState('00');
+
+  const [selectedDurationHour, setSelectedDurationHour] = useState('01');
+  const [selectedDurationMinute, setSelectedDurationMinute] = useState('30');
+
+  const eventTitles = ['Entraînement', 'Match'];
+
+  const hours = Array.from({ length: 24 }, (_, i) =>
+    String(i).padStart(2, '0')
+  );
+
+  const minutes = Array.from({ length: 12 }, (_, i) =>
+    String(i * 5).padStart(2, '0')
+  );
+
+  const durationHours = Array.from({ length: 6 }, (_, i) =>
+    String(i).padStart(2, '0')
+  );
+
+  const durationMinutes = Array.from({ length: 12 }, (_, i) =>
+    String(i * 5).padStart(2, '0')
+  );
 
   useEffect(() => {
     if (!auth.currentUser) return;
 
-    const unsubUser = onSnapshot(doc(db, "users", auth.currentUser.uid), async (snap) => {
-      if (snap.exists()) {
-        const roleData = snap.data();
-        const isSuper = roleData.role === 'super_admin' || auth.currentUser?.email === 'admin@icam.fr';
-        setIsSuperAdmin(isSuper);
+    const unsubUser = onSnapshot(
+      doc(db, 'users', auth.currentUser.uid),
+      async snap => {
+        if (snap.exists()) {
+          const roleData = snap.data();
+          const isSuper =
+            roleData.role === 'super_admin' ||
+            auth.currentUser?.email === 'admin@icam.fr';
 
-        if (!isSuper && roleData.adminAssoId) {
-          setSelectedAsso({ id: roleData.adminAssoId, nom: roleData.adminAssoNom });
-        } else {
-          const snapAssos = await getDocs(collection(db, "associations"));
-          setAllAssos(snapAssos.docs.map(d => ({ id: d.id, ...d.data() })));
+          setIsSuperAdmin(isSuper);
+
+          if (!isSuper && roleData.adminAssoId) {
+            setSelectedAsso({
+              id: roleData.adminAssoId,
+              nom: roleData.adminAssoNom,
+            });
+          } else {
+            const snapAssos = await getDocs(collection(db, 'associations'));
+            setAllAssos(snapAssos.docs.map(d => ({ id: d.id, ...d.data() })));
+          }
         }
       }
-    });
+    );
 
     return unsubUser;
   }, []);
 
+  const formatDate = (date: Date) => {
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = date.getFullYear();
+
+    return `${day}/${month}/${year}`;
+  };
+
+  const getMonthLabel = (date: Date) => {
+    return date.toLocaleDateString('fr-FR', {
+      month: 'long',
+      year: 'numeric',
+    });
+  };
+
+  const calendarDays = useMemo(() => {
+    const year = calendarDate.getFullYear();
+    const month = calendarDate.getMonth();
+
+    const firstDayOfMonth = new Date(year, month, 1);
+    const lastDayOfMonth = new Date(year, month + 1, 0);
+
+    const firstWeekDay =
+      firstDayOfMonth.getDay() === 0 ? 6 : firstDayOfMonth.getDay() - 1;
+
+    const daysInMonth = lastDayOfMonth.getDate();
+    const days: Array<number | null> = [];
+
+    for (let i = 0; i < firstWeekDay; i++) {
+      days.push(null);
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      days.push(day);
+    }
+
+    return days;
+  }, [calendarDate]);
+
+  const selectDate = (day: number) => {
+    const selectedDate = new Date(
+      calendarDate.getFullYear(),
+      calendarDate.getMonth(),
+      day
+    );
+
+    setForm(previousForm => ({
+      ...previousForm,
+      date: formatDate(selectedDate),
+    }));
+
+    setShowCalendarModal(false);
+  };
+
+  const changeMonth = (direction: 'previous' | 'next') => {
+    setCalendarDate(previousDate => {
+      const newDate = new Date(previousDate);
+
+      if (direction === 'previous') {
+        newDate.setMonth(newDate.getMonth() - 1);
+      } else {
+        newDate.setMonth(newDate.getMonth() + 1);
+      }
+
+      return newDate;
+    });
+  };
+
+  const confirmTime = () => {
+    setForm(previousForm => ({
+      ...previousForm,
+      heure: `${selectedHour}:${selectedMinute}`,
+    }));
+
+    setShowTimeModal(false);
+  };
+
+  const confirmDuration = () => {
+    const hourNumber = Number(selectedDurationHour);
+    const minuteNumber = Number(selectedDurationMinute);
+
+    let label = '';
+
+    if (hourNumber > 0) {
+      label += `${hourNumber}h`;
+    }
+
+    if (minuteNumber > 0) {
+      label += `${String(minuteNumber).padStart(2, '0')}`;
+    }
+
+    if (!label) {
+      label = '0h00';
+    }
+
+    setForm(previousForm => ({
+      ...previousForm,
+      duree: label,
+    }));
+
+    setShowDurationModal(false);
+  };
+
   const handleCreate = async () => {
-    if (!selectedAsso || !form.date || !form.heure || !form.lieu) {
-      return Alert.alert("Erreur", "Tous les champs sont obligatoires.");
+    if (
+      !selectedAsso ||
+      !form.titre ||
+      !form.date ||
+      !form.heure ||
+      !form.duree ||
+      !form.lieu
+    ) {
+      return Alert.alert('Erreur', 'Tous les champs sont obligatoires.');
     }
 
     setLoading(true);
+
     try {
-      await addDoc(collection(db, "events"), {
+      await addDoc(collection(db, 'events'), {
         assoId: selectedAsso.id,
         assoNom: selectedAsso.nom,
+        titre: form.titre,
+        type: form.titre.toLowerCase(),
         date: form.date,
         heure: form.heure,
+        duree: form.duree,
         lieu: form.lieu,
         joueursIds: [],
         presences: {},
-        createdAt: new Date().toISOString()
+        createdAt: new Date().toISOString(),
       });
-      Alert.alert("Succès", "Événement programmé !");
+
+      Alert.alert('Succès', 'Événement programmé !');
       router.back();
     } catch (e) {
-      Alert.alert("Erreur", "Impossible de créer l'événement.");
+      Alert.alert('Erreur', "Impossible de créer l'événement.");
     } finally {
       setLoading(false);
     }
   };
 
+  const renderPickerColumn = (
+    values: string[],
+    selectedValue: string,
+    onSelect: (value: string) => void,
+    suffix?: string
+  ) => {
+    return (
+      <ScrollView
+        style={styles.pickerColumn}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.pickerColumnContent}
+      >
+        {values.map(value => {
+          const isSelected = selectedValue === value;
+
+          return (
+            <TouchableOpacity
+              key={value}
+              style={[
+                styles.pickerItem,
+                isSelected && styles.pickerItemActive,
+              ]}
+              onPress={() => onSelect(value)}
+            >
+              <Text
+                style={[
+                  styles.pickerItemText,
+                  isSelected && styles.pickerItemTextActive,
+                ]}
+              >
+                {value}
+                {suffix || ''}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+    );
+  };
+
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}><Ionicons name="arrow-back" size={24} color="white" /></TouchableOpacity>
-        <Text style={styles.title}>Nouveau Match</Text>
-      </View>
+      <KeyboardAvoidingView
+        style={styles.keyboardContainer}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+            <Ionicons name="arrow-back" size={24} color="white" />
+          </TouchableOpacity>
 
-      <ScrollView contentContainerStyle={styles.form}>
-        
-        {isSuperAdmin ? (
-          <>
-            <Text style={styles.label}>Équipe concernée</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.assoScroll}>
-              {allAssos.map(asso => (
-                <TouchableOpacity key={asso.id} style={[styles.chip, selectedAsso?.id === asso.id && styles.chipActive]} onPress={() => setSelectedAsso(asso)}>
-                  <Text style={[styles.chipText, selectedAsso?.id === asso.id && styles.chipTextActive]}>{asso.nom}</Text>
+          <Text style={styles.title}>Nouvel événement</Text>
+        </View>
+
+        <ScrollView
+          contentContainerStyle={styles.form}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {isSuperAdmin ? (
+            <>
+              <Text style={styles.label}>Équipe concernée</Text>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.assoScroll}
+              >
+                {allAssos.map(asso => (
+                  <TouchableOpacity
+                    key={asso.id}
+                    style={[
+                      styles.chip,
+                      selectedAsso?.id === asso.id && styles.chipActive,
+                    ]}
+                    onPress={() => setSelectedAsso(asso)}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        selectedAsso?.id === asso.id && styles.chipTextActive,
+                      ]}
+                    >
+                      {asso.nom}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </>
+          ) : (
+            <View style={styles.lockedAssoBox}>
+              <Text style={styles.lockedLabel}>Événement créé pour :</Text>
+              <Text style={styles.lockedAssoName}>{selectedAsso?.nom}</Text>
+            </View>
+          )}
+
+          <Text style={styles.label}>Type d'évènement</Text>
+
+          <TouchableOpacity
+            style={styles.selectInput}
+            onPress={() => setShowTitleDropdown(!showTitleDropdown)}
+          >
+            <Text
+              style={[
+                styles.selectInputText,
+                !form.titre && styles.placeholderText,
+              ]}
+            >
+              {form.titre || 'Sélectionner un évènement'}
+            </Text>
+
+            <Ionicons
+              name={showTitleDropdown ? 'chevron-up' : 'chevron-down'}
+              size={20}
+              color="#94A3B8"
+            />
+          </TouchableOpacity>
+
+          {showTitleDropdown && (
+            <View style={styles.dropdown}>
+              {eventTitles.map(title => (
+                <TouchableOpacity
+                  key={title}
+                  style={styles.dropdownItem}
+                  onPress={() => {
+                    setForm(previousForm => ({
+                      ...previousForm,
+                      titre: title,
+                    }));
+                    setShowTitleDropdown(false);
+                  }}
+                >
+                  <Text style={styles.dropdownText}>{title}</Text>
                 </TouchableOpacity>
               ))}
-            </ScrollView>
-          </>
-        ) : (
-          <View style={styles.lockedAssoBox}>
-            <Text style={styles.lockedLabel}>Événement créé pour :</Text>
-            <Text style={styles.lockedAssoName}>{selectedAsso?.nom}</Text>
+            </View>
+          )}
+
+          <Text style={styles.label}>Date</Text>
+
+          <TouchableOpacity
+            style={styles.selectInput}
+            onPress={() => setShowCalendarModal(true)}
+          >
+            <Text
+              style={[
+                styles.selectInputText,
+                !form.date && styles.placeholderText,
+              ]}
+            >
+              {form.date || 'Sélectionner une date'}
+            </Text>
+
+            <Ionicons name="calendar-outline" size={20} color="#94A3B8" />
+          </TouchableOpacity>
+
+          <Text style={styles.label}>Heure</Text>
+
+          <TouchableOpacity
+            style={styles.selectInput}
+            onPress={() => setShowTimeModal(true)}
+          >
+            <Text
+              style={[
+                styles.selectInputText,
+                !form.heure && styles.placeholderText,
+              ]}
+            >
+              {form.heure || 'Sélectionner une heure'}
+            </Text>
+
+            <Ionicons name="time-outline" size={20} color="#94A3B8" />
+          </TouchableOpacity>
+
+          <Text style={styles.label}>Durée</Text>
+
+          <TouchableOpacity
+            style={styles.selectInput}
+            onPress={() => setShowDurationModal(true)}
+          >
+            <Text
+              style={[
+                styles.selectInputText,
+                !form.duree && styles.placeholderText,
+              ]}
+            >
+              {form.duree || 'Sélectionner une durée'}
+            </Text>
+
+            <Ionicons name="hourglass-outline" size={20} color="#94A3B8" />
+          </TouchableOpacity>
+
+          <Text style={styles.label}>Lieu</Text>
+
+          <TextInput
+            style={styles.input}
+            placeholder="Stade, Gymnase..."
+            placeholderTextColor="#64748B"
+            value={form.lieu}
+            returnKeyType="done"
+            onChangeText={text =>
+              setForm(previousForm => ({
+                ...previousForm,
+                lieu: text,
+              }))
+            }
+          />
+
+          <TouchableOpacity
+            style={styles.publishBtn}
+            onPress={handleCreate}
+            disabled={loading}
+          >
+            {loading ? (
+              <ActivityIndicator color="white" />
+            ) : (
+              <Text style={styles.publishText}>Créer l'évènement</Text>
+            )}
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      <Modal visible={showCalendarModal} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.calendarModal}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity onPress={() => changeMonth('previous')}>
+                <Ionicons name="chevron-back" size={26} color="white" />
+              </TouchableOpacity>
+
+              <Text style={styles.modalTitle}>
+                {getMonthLabel(calendarDate)}
+              </Text>
+
+              <TouchableOpacity onPress={() => changeMonth('next')}>
+                <Ionicons name="chevron-forward" size={26} color="white" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.weekDaysRow}>
+              {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((day, index) => (
+                <Text key={`${day}-${index}`} style={styles.weekDayText}>
+                  {day}
+                </Text>
+              ))}
+            </View>
+
+            <View style={styles.calendarGrid}>
+              {calendarDays.map((day, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={[
+                    styles.calendarDay,
+                    day ? { borderRadius: 21 } : null,
+                  ]}
+                  disabled={!day}
+                  onPress={() => {
+                    if (day) {
+                      selectDate(day);
+                    }
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.calendarDayText,
+                      !day ? styles.calendarDayTextEmpty : null,
+                    ]}
+                  >
+                    {day || ''}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <TouchableOpacity
+              style={styles.cancelModalBtn}
+              onPress={() => setShowCalendarModal(false)}
+            >
+              <Text style={styles.cancelModalText}>Annuler</Text>
+            </TouchableOpacity>
           </View>
-        )}
+        </View>
+      </Modal>
 
-        <Text style={styles.label}>Date (ex: 12/04/2026)</Text>
-        <TextInput style={styles.input} placeholder="JJ/MM/AAAA" placeholderTextColor="#64748B" value={form.date} onChangeText={t => setForm({...form, date: t})} />
+      <Modal visible={showTimeModal} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.pickerModal}>
+            <Text style={styles.modalTitle}>Sélectionner l'heure</Text>
 
-        <Text style={styles.label}>Heure (ex: 18h30)</Text>
-        <TextInput style={styles.input} placeholder="HH:MM" placeholderTextColor="#64748B" value={form.heure} onChangeText={t => setForm({...form, heure: t})} />
+            <View style={styles.pickerRow}>
+              {renderPickerColumn(hours, selectedHour, setSelectedHour, ' h')}
+              {renderPickerColumn(minutes, selectedMinute, setSelectedMinute)}
+            </View>
 
-        <Text style={styles.label}>Lieu</Text>
-        <TextInput style={styles.input} placeholder="Stade, Gymnase..." placeholderTextColor="#64748B" value={form.lieu} onChangeText={t => setForm({...form, lieu: t})} />
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalSecondaryBtn}
+                onPress={() => setShowTimeModal(false)}
+              >
+                <Text style={styles.modalSecondaryText}>Annuler</Text>
+              </TouchableOpacity>
 
-        <TouchableOpacity style={styles.publishBtn} onPress={handleCreate} disabled={loading}>
-          {loading ? <ActivityIndicator color="white" /> : <Text style={styles.publishText}>CRÉER L'ÉVÉNEMENT</Text>}
-        </TouchableOpacity>
-      </ScrollView>
+              <TouchableOpacity style={styles.modalPrimaryBtn} onPress={confirmTime}>
+                <Text style={styles.modalPrimaryText}>Valider</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={showDurationModal} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.pickerModal}>
+            <Text style={styles.modalTitle}>Sélectionner la durée</Text>
+
+            <View style={styles.pickerRow}>
+              {renderPickerColumn(
+                durationHours,
+                selectedDurationHour,
+                setSelectedDurationHour,
+                ' h'
+              )}
+
+              {renderPickerColumn(
+                durationMinutes,
+                selectedDurationMinute,
+                setSelectedDurationMinute,
+                ' min'
+              )}
+            </View>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalSecondaryBtn}
+                onPress={() => setShowDurationModal(false)}
+              >
+                <Text style={styles.modalSecondaryText}>Annuler</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.modalPrimaryBtn}
+                onPress={confirmDuration}
+              >
+                <Text style={styles.modalPrimaryText}>Valider</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B1120' },
-  header: { flexDirection: 'row', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#1E293B' },
-  backBtn: { padding: 5, marginRight: 15 },
-  title: { fontSize: 20, fontWeight: 'bold', color: 'white' },
-  form: { padding: 20 },
-  label: { color: '#94A3B8', fontSize: 12, marginBottom: 8, textTransform: 'uppercase', marginTop: 10 },
-  lockedAssoBox: { backgroundColor: '#00C9A715', padding: 15, borderRadius: 12, marginBottom: 20, borderWidth: 1, borderColor: '#00C9A750' },
-  lockedLabel: { color: '#94A3B8', fontSize: 12, marginBottom: 5 },
-  lockedAssoName: { color: '#00C9A7', fontSize: 18, fontWeight: 'bold' },
-  assoScroll: { marginBottom: 20, flexGrow: 0 },
-  chip: { backgroundColor: '#1E293B', paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12, marginRight: 10, borderWidth: 1, borderColor: '#334155' },
-  chipActive: { backgroundColor: '#00C9A7', borderColor: '#00C9A7' },
-  chipText: { color: '#94A3B8', fontWeight: 'bold' },
-  chipTextActive: { color: 'white' },
-  input: { backgroundColor: '#1E293B', color: 'white', padding: 15, borderRadius: 12, borderWidth: 1, borderColor: '#334155', marginBottom: 20 },
-  publishBtn: { backgroundColor: '#00C9A7', padding: 20, borderRadius: 15, alignItems: 'center', marginTop: 10 },
-  publishText: { color: 'white', fontWeight: 'bold', fontSize: 16 }
+  container: {
+    flex: 1,
+    backgroundColor: '#0B1120',
+  },
+
+  keyboardContainer: {
+    flex: 1,
+  },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1E293B',
+  },
+
+  backBtn: {
+    padding: 5,
+    marginRight: 15,
+  },
+
+  title: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: 'white',
+  },
+
+  form: {
+    padding: 20,
+    paddingBottom: 130,
+  },
+
+  label: {
+    color: '#ffffff',
+    fontSize: 15,
+    marginBottom: 6,
+    marginTop: 6,
+  },
+
+  lockedAssoBox: {
+    backgroundColor: '#00C9A715',
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#00C9A750',
+  },
+
+  lockedLabel: {
+    color: '#94A3B8',
+    fontSize: 12,
+    marginBottom: 5,
+  },
+
+  lockedAssoName: {
+    color: '#00C9A7',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+
+  assoScroll: {
+    marginBottom: 14,
+    flexGrow: 0,
+  },
+
+  chip: {
+    backgroundColor: '#1E293B',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginRight: 10,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+
+  chipActive: {
+    backgroundColor: '#3B82F6',
+    borderColor: '#3B82F6',
+  },
+
+  chipText: {
+    color: '#94A3B8',
+    fontWeight: 'bold',
+  },
+
+  chipTextActive: {
+    color: 'white',
+  },
+
+  input: {
+    backgroundColor: '#1E293B',
+    color: 'white',
+    padding: 15,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#334155',
+    marginBottom: 25,
+  },
+
+  selectInput: {
+    backgroundColor: '#1E293B',
+    padding: 15,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#334155',
+    marginBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+
+  selectInputText: {
+    color: 'white',
+    fontSize: 15,
+    fontWeight: '500',
+  },
+
+  placeholderText: {
+    color: '#64748B',
+    fontWeight: '400',
+  },
+
+  dropdown: {
+    backgroundColor: '#1E293B',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#334155',
+    marginTop: -6,
+    marginBottom: 12,
+    overflow: 'hidden',
+  },
+
+  dropdownItem: {
+    padding: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: '#334155',
+  },
+
+  dropdownText: {
+    color: 'white',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+
+  publishBtn: {
+    backgroundColor: '#3B82F6',
+    padding: 20,
+    borderRadius: 15,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+
+  publishText: {
+    color: 'white',
+    fontWeight: 'bold',
+    fontSize: 16,
+  },
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+
+  calendarModal: {
+    width: '100%',
+    backgroundColor: '#1E293B',
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+
+  pickerModal: {
+    width: '100%',
+    backgroundColor: '#1E293B',
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+
+  modalTitle: {
+    color: 'white',
+    fontSize: 18,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    textTransform: 'capitalize',
+  },
+
+  weekDaysRow: {
+    flexDirection: 'row',
+    marginTop: 20,
+    marginBottom: 8,
+  },
+
+  weekDayText: {
+    flex: 1,
+    color: '#94A3B8',
+    textAlign: 'center',
+    fontWeight: 'bold',
+    fontSize: 12,
+  },
+
+  calendarGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+
+  calendarDay: {
+    width: `${100 / 7}%`,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 3,
+  },
+
+  calendarDayText: {
+    color: 'white',
+    fontWeight: 'bold',
+  },
+
+  calendarDayTextEmpty: {
+    color: 'transparent',
+  },
+
+  cancelModalBtn: {
+    marginTop: 15,
+    padding: 15,
+    alignItems: 'center',
+  },
+
+  cancelModalText: {
+    color: '#94A3B8',
+    fontWeight: 'bold',
+  },
+
+  pickerRow: {
+    flexDirection: 'row',
+    gap: 15,
+    marginTop: 25,
+    marginBottom: 20,
+  },
+
+  pickerColumn: {
+    flex: 1,
+    maxHeight: 230,
+    backgroundColor: '#0B1120',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+
+  pickerColumnContent: {
+    paddingVertical: 12,
+  },
+
+  pickerItem: {
+    height: 45,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginHorizontal: 10,
+    borderRadius: 12,
+  },
+
+  pickerItemActive: {
+    backgroundColor: '#00C9A7',
+  },
+
+  pickerItemText: {
+    color: '#94A3B8',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+
+  pickerItemTextActive: {
+    color: 'white',
+  },
+
+  modalActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+
+  modalSecondaryBtn: {
+    flex: 1,
+    backgroundColor: '#0B1120',
+    padding: 15,
+    borderRadius: 14,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+
+  modalPrimaryBtn: {
+    flex: 1,
+    backgroundColor: '#00C9A7',
+    padding: 15,
+    borderRadius: 14,
+    alignItems: 'center',
+  },
+
+  modalSecondaryText: {
+    color: '#94A3B8',
+    fontWeight: 'bold',
+  },
+
+  modalPrimaryText: {
+    color: 'white',
+    fontWeight: 'bold',
+  },
 });
