@@ -1,16 +1,17 @@
-import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Ionicons } from "@expo/vector-icons";
+import { router, useLocalSearchParams } from "expo-router";
 import {
   addDoc,
   collection,
   doc,
   getDoc,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   where,
-} from 'firebase/firestore';
-import React, { useEffect, useRef, useState } from 'react';
+} from "firebase/firestore";
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   FlatList,
@@ -21,22 +22,19 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  UIManager,
   View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { auth, db } from '../firebase/firebaseConfig';
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { auth, db } from "../firebase/firebaseConfig";
+import { Message } from "../types/models";
 
 export default function ChatScreen() {
   const { assoId, assoNom } = useLocalSearchParams();
-
-  const [messages, setMessages] = useState<any[]>([]);
-  const [inputText, setInputText] = useState('');
-  const [currentUserName, setCurrentUserName] = useState('Utilisateur');
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [inputText, setInputText] = useState("");
+  const [currentUserName, setCurrentUserName] = useState("Utilisateur");
   const [inputInnerHeight, setInputInnerHeight] = useState(20);
   const [inputWidth, setInputWidth] = useState(0);
-
-  const flatListRef = useRef<FlatList<any>>(null);
 
   const INPUT_LINE_HEIGHT = 20;
   const INPUT_VERTICAL_PADDING = 12;
@@ -46,7 +44,7 @@ export default function ChatScreen() {
   const MIN_INPUT_INNER_HEIGHT = INPUT_LINE_HEIGHT * MIN_INPUT_LINES;
   const MAX_INPUT_INNER_HEIGHT = INPUT_LINE_HEIGHT * MAX_INPUT_LINES;
 
-  const APPROX_CHAR_WIDTH = Platform.OS === 'web' ? 7.5 : 7;
+  const APPROX_CHAR_WIDTH = Platform.OS === "web" ? 7.5 : 7;
 
   // Avant : 32
   // Maintenant : 29 pour mieux coller à l'affichage téléphone
@@ -55,18 +53,9 @@ export default function ChatScreen() {
   const inputBoxHeight =
     Math.min(
       Math.max(inputInnerHeight, MIN_INPUT_INNER_HEIGHT),
-      MAX_INPUT_INNER_HEIGHT
+      MAX_INPUT_INNER_HEIGHT,
     ) +
     INPUT_VERTICAL_PADDING * 2;
-
-  useEffect(() => {
-    if (
-      Platform.OS === 'android' &&
-      UIManager.setLayoutAnimationEnabledExperimental
-    ) {
-      UIManager.setLayoutAnimationEnabledExperimental(true);
-    }
-  }, []);
 
   const animateInputHeightChange = () => {
     LayoutAnimation.configureNext({
@@ -86,7 +75,7 @@ export default function ChatScreen() {
   };
 
   const setSmoothInputInnerHeight = (height: number) => {
-    setInputInnerHeight(previousHeight => {
+    setInputInnerHeight((previousHeight) => {
       if (previousHeight !== height) {
         animateInputHeightChange();
       }
@@ -95,29 +84,15 @@ export default function ChatScreen() {
     });
   };
 
-  const scrollToBottom = (animated = false) => {
-    requestAnimationFrame(() => {
-      flatListRef.current?.scrollToEnd({ animated });
-    });
-
-    setTimeout(() => {
-      flatListRef.current?.scrollToEnd({ animated });
-    }, 150);
-
-    setTimeout(() => {
-      flatListRef.current?.scrollToEnd({ animated });
-    }, 350);
-  };
-
   const getDisplayName = (data: any) => {
-    const nom = data?.nom || '';
-    const prenom = data?.prenom || '';
+    const nom = data?.nom || "";
+    const prenom = data?.prenom || "";
 
     if (nom && prenom) return `${nom} ${prenom}`;
     if (prenom) return prenom;
     if (nom) return nom;
 
-    return 'Utilisateur';
+    return "Utilisateur";
   };
 
   useEffect(() => {
@@ -126,13 +101,13 @@ export default function ChatScreen() {
       if (!currentUser) return;
 
       try {
-        const userDoc = await getDoc(doc(db, 'users', currentUser.uid));
+        const userDoc = await getDoc(doc(db, "users", currentUser.uid));
 
         if (userDoc.exists()) {
           setCurrentUserName(getDisplayName(userDoc.data()));
         }
       } catch (error) {
-        console.log('Erreur récupération utilisateur :', error);
+        console.log("Erreur récupération utilisateur :", error);
       }
     };
 
@@ -146,12 +121,12 @@ export default function ChatScreen() {
 
     if (message.createdAt instanceof Date) return message.createdAt;
 
-    if (typeof message.createdAt === 'string') {
+    if (typeof message.createdAt === "string") {
       const date = new Date(message.createdAt);
       if (!isNaN(date.getTime())) return date;
     }
 
-    if (typeof message.createdAt === 'number') {
+    if (typeof message.createdAt === "number") {
       return new Date(message.createdAt);
     }
 
@@ -160,17 +135,17 @@ export default function ChatScreen() {
 
   const formatHour = (message: any) => {
     const date = getMessageDate(message);
-    if (!date) return '--:--';
+    if (!date) return "--:--";
 
-    return date.toLocaleTimeString('fr-FR', {
-      hour: '2-digit',
-      minute: '2-digit',
+    return date.toLocaleTimeString("fr-FR", {
+      hour: "2-digit",
+      minute: "2-digit",
     });
   };
 
   const formatDay = (message: any) => {
     const date = getMessageDate(message);
-    if (!date) return 'Date inconnue';
+    if (!date) return "Date inconnue";
 
     const today = new Date();
     const yesterday = new Date();
@@ -178,21 +153,22 @@ export default function ChatScreen() {
     yesterday.setDate(today.getDate() - 1);
 
     if (date.toDateString() === today.toDateString()) return "Aujourd'hui";
-    if (date.toDateString() === yesterday.toDateString()) return 'Hier';
+    if (date.toDateString() === yesterday.toDateString()) return "Hier";
 
-    return date.toLocaleDateString('fr-FR', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
+    return date.toLocaleDateString("fr-FR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
     });
   };
 
   const shouldShowDay = (index: number, currentMessages: any[]) => {
-    if (index === 0) return true;
+    // Avec une liste inversée, on compare avec le message SUIVANT (qui est le précédent dans le temps)
+    if (index === currentMessages.length - 1) return true;
 
     const currentDate = getMessageDate(currentMessages[index]);
-    const previousDate = getMessageDate(currentMessages[index - 1]);
+    const previousDate = getMessageDate(currentMessages[index + 1]);
 
     if (!currentDate || !previousDate) return true;
 
@@ -203,78 +179,68 @@ export default function ChatScreen() {
     if (!assoId) return;
 
     const q = query(
-      collection(db, 'messages'),
-      where('assoId', '==', String(assoId))
+      collection(db, "messages"),
+      where("assoId", "==", String(assoId)),
+      orderBy("createdAt", "desc"),
     );
 
     const unsubscribe = onSnapshot(
       q,
-      async snapshot => {
-        const messagesFromFirebase = snapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-
-        messagesFromFirebase.sort((a: any, b: any) => {
-          const dateA = getMessageDate(a)?.getTime() || 0;
-          const dateB = getMessageDate(b)?.getTime() || 0;
-          return dateA - dateB;
-        });
+      async (snapshot) => {
+        const messagesFromFirebase: Message[] = snapshot.docs.map(
+          (doc) =>
+            ({
+              id: doc.id,
+              ...doc.data(),
+            }) as Message,
+        );
 
         const userIds = [
           ...new Set(
             messagesFromFirebase
               .map((message: any) => message.userId)
-              .filter(Boolean)
+              .filter(Boolean),
           ),
         ];
 
         const usersMap: any = {};
 
         await Promise.all(
-          userIds.map(async userId => {
+          userIds.map(async (userId) => {
             try {
-              const userDoc = await getDoc(doc(db, 'users', String(userId)));
+              const userDoc = await getDoc(doc(db, "users", String(userId)));
 
               if (userDoc.exists()) {
                 usersMap[userId] = getDisplayName(userDoc.data());
               } else {
-                usersMap[userId] = 'Utilisateur';
+                usersMap[userId] = "Utilisateur";
               }
             } catch (error) {
-              console.log('Erreur récupération nom utilisateur :', error);
-              usersMap[userId] = 'Utilisateur';
+              console.log("Erreur récupération nom utilisateur :", error);
+              usersMap[userId] = "Utilisateur";
             }
-          })
+          }),
         );
 
         const messagesWithNames = messagesFromFirebase.map((message: any) => ({
           ...message,
           userName:
-            usersMap[message.userId] ||
-            message.userName ||
-            'Utilisateur',
+            usersMap[message.userId] || message.userName || "Utilisateur",
         }));
 
         setMessages(messagesWithNames);
       },
-      error => {
-        console.log('Erreur lecture messages :', error);
+      (error) => {
+        console.log("Erreur lecture messages :", error);
         Alert.alert(
-          'Erreur',
-          "Impossible de récupérer les messages. Vérifie tes règles Firestore."
+          "Erreur",
+          "Impossible de récupérer les messages. Vérifie tes règles Firestore.",
         );
-      }
+      },
     );
 
     return () => unsubscribe();
   }, [assoId]);
-
-  useEffect(() => {
-    if (messages.length > 0) {
-      scrollToBottom(false);
-    }
-  }, [messages.length]);
 
   const getEstimatedInputLineCount = (text: string) => {
     if (!text) return 1;
@@ -282,10 +248,10 @@ export default function ChatScreen() {
     const availableWidth = inputWidth > 0 ? inputWidth : 220;
     const estimatedCharsPerLine = Math.max(
       1,
-      Math.floor(availableWidth / APPROX_CHAR_WIDTH)
+      Math.floor(availableWidth / APPROX_CHAR_WIDTH),
     );
 
-    const lines = text.split('\n');
+    const lines = text.split("\n");
 
     return lines.reduce((total, line) => {
       if (line.length === 0) return total + 1;
@@ -301,7 +267,7 @@ export default function ChatScreen() {
     const nextHeight = Math.max(
       estimatedHeight,
       contentHeight || MIN_INPUT_INNER_HEIGHT,
-      MIN_INPUT_INNER_HEIGHT
+      MIN_INPUT_INNER_HEIGHT,
     );
 
     const limitedHeight = Math.min(nextHeight, MAX_INPUT_INNER_HEIGHT);
@@ -329,15 +295,15 @@ export default function ChatScreen() {
   const wrapLongLine = (line: string, maxChars: number) => {
     if (line.length <= maxChars) return line;
 
-    const words = line.split(' ');
+    const words = line.split(" ");
     const wrappedLines: string[] = [];
-    let currentLine = '';
+    let currentLine = "";
 
-    words.forEach(word => {
+    words.forEach((word) => {
       if (word.length > maxChars) {
         if (currentLine.length > 0) {
           wrappedLines.push(currentLine);
-          currentLine = '';
+          currentLine = "";
         }
 
         for (let i = 0; i < word.length; i += maxChars) {
@@ -361,29 +327,29 @@ export default function ChatScreen() {
       wrappedLines.push(currentLine);
     }
 
-    return wrappedLines.join('\n');
+    return wrappedLines.join("\n");
   };
 
   const formatMessageWithAutomaticLineBreaks = (text: string) => {
     return String(text)
-      .split('\n')
-      .map(line => wrapLongLine(line, MESSAGE_MAX_CHARS_PER_LINE))
-      .join('\n');
+      .split("\n")
+      .map((line) => wrapLongLine(line, MESSAGE_MAX_CHARS_PER_LINE))
+      .join("\n");
   };
 
   const sendMessage = async () => {
     const text = inputText;
 
-    if (text.trim() === '') return;
+    if (text.trim() === "") return;
 
     const currentUser = auth.currentUser;
 
     if (!currentUser) {
-      Alert.alert('Erreur', 'Tu dois être connecté pour envoyer un message.');
+      Alert.alert("Erreur", "Tu dois être connecté pour envoyer un message.");
       return;
     }
 
-    setInputText('');
+    setInputText("");
     setSmoothInputInnerHeight(MIN_INPUT_INNER_HEIGHT);
 
     const temporaryMessage = {
@@ -396,14 +362,10 @@ export default function ChatScreen() {
       temporary: true,
     };
 
-    setMessages(previousMessages => [...previousMessages, temporaryMessage]);
-
-    setTimeout(() => {
-      scrollToBottom(true);
-    }, 100);
+    setMessages((previousMessages) => [temporaryMessage, ...previousMessages]);
 
     try {
-      await addDoc(collection(db, 'messages'), {
+      await addDoc(collection(db, "messages"), {
         assoId: String(assoId),
         text,
         userId: currentUser.uid,
@@ -411,15 +373,22 @@ export default function ChatScreen() {
         createdAt: serverTimestamp(),
       });
     } catch (error) {
-      console.log('Erreur envoi message :', error);
-      Alert.alert('Erreur', "Le message n'a pas pu être envoyé.");
+      console.log("Erreur envoi message :", error);
+      Alert.alert("Erreur", "Le message n'a pas pu être envoyé.");
+      // Si l'envoi échoue, on retire le message temporaire
+      setMessages((prev) =>
+        prev.filter((msg) => msg.id !== temporaryMessage.id),
+      );
     }
   };
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backButton}
+        >
           <Ionicons name="arrow-back" size={24} color="white" />
         </TouchableOpacity>
 
@@ -427,17 +396,11 @@ export default function ChatScreen() {
       </View>
 
       <FlatList
-        ref={flatListRef}
+        inverted
         data={messages}
-        keyExtractor={item => item.id}
+        keyExtractor={(item) => item.id}
         contentContainerStyle={styles.messagesContainer}
         keyboardShouldPersistTaps="handled"
-        onLayout={() => {
-          scrollToBottom(false);
-        }}
-        onContentSizeChange={() => {
-          scrollToBottom(false);
-        }}
         renderItem={({ item, index }) => {
           const isMe = item.userId === auth.currentUser?.uid;
 
@@ -464,7 +427,7 @@ export default function ChatScreen() {
                 >
                   {!isMe && (
                     <Text style={styles.senderName}>
-                      {item.userName || 'Utilisateur'}
+                      {item.userName || "Utilisateur"}
                     </Text>
                   )}
 
@@ -487,7 +450,9 @@ export default function ChatScreen() {
         }}
       />
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
         <View style={styles.inputArea}>
           <View
             style={[
@@ -496,7 +461,7 @@ export default function ChatScreen() {
                 height: inputBoxHeight,
               },
             ]}
-            onLayout={event => {
+            onLayout={(event) => {
               setInputWidth(event.nativeEvent.layout.width - 30);
             }}
           >
@@ -506,7 +471,7 @@ export default function ChatScreen() {
                 {
                   height: Math.min(
                     Math.max(inputInnerHeight, MIN_INPUT_INNER_HEIGHT),
-                    MAX_INPUT_INNER_HEIGHT
+                    MAX_INPUT_INNER_HEIGHT,
                   ),
                 },
               ]}
@@ -520,9 +485,9 @@ export default function ChatScreen() {
               textAlignVertical="top"
               returnKeyType="default"
               blurOnSubmit={false}
-              onContentSizeChange={event => {
+              onContentSizeChange={(event) => {
                 handleInputContentSizeChange(
-                  event.nativeEvent.contentSize.height
+                  event.nativeEvent.contentSize.height,
                 );
               }}
             />
@@ -540,15 +505,15 @@ export default function ChatScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0B1120',
+    backgroundColor: "#0B1120",
   },
 
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: "#1E293B",
   },
 
   backButton: {
@@ -556,9 +521,9 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    color: 'white',
+    color: "white",
     fontSize: 18,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     marginLeft: 15,
   },
 
@@ -568,34 +533,34 @@ const styles = StyleSheet.create({
   },
 
   dayContainer: {
-    alignItems: 'center',
+    alignItems: "center",
     marginVertical: 15,
   },
 
   dayText: {
-    color: '#94A3B8',
-    backgroundColor: '#1E293B',
+    color: "#94A3B8",
+    backgroundColor: "#1E293B",
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 20,
     fontSize: 12,
-    overflow: 'hidden',
-    textTransform: 'capitalize',
+    overflow: "hidden",
+    textTransform: "capitalize",
   },
 
   messageBlock: {
-    maxWidth: '78%',
+    maxWidth: "78%",
     marginBottom: 10,
   },
 
   messageBlockMe: {
-    alignSelf: 'flex-end',
-    alignItems: 'flex-end',
+    alignSelf: "flex-end",
+    alignItems: "flex-end",
   },
 
   messageBlockOther: {
-    alignSelf: 'flex-start',
-    alignItems: 'flex-start',
+    alignSelf: "flex-start",
+    alignItems: "flex-start",
   },
 
   msgBubble: {
@@ -604,13 +569,13 @@ const styles = StyleSheet.create({
   },
 
   msgMe: {
-    backgroundColor: '#00C9A7',
+    backgroundColor: "#00C9A7",
   },
 
   msgOther: {
-    backgroundColor: '#1E293B',
+    backgroundColor: "#1E293B",
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: "#334155",
   },
 
   temporaryMessage: {
@@ -618,58 +583,58 @@ const styles = StyleSheet.create({
   },
 
   senderName: {
-    color: '#E2E8F0',
+    color: "#E2E8F0",
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: "600",
     marginBottom: 5,
   },
 
   messageText: {
-    color: 'white',
+    color: "white",
     fontSize: 14,
     lineHeight: 20,
     flexShrink: 1,
-    flexWrap: 'wrap',
+    flexWrap: "wrap",
   },
 
   hourText: {
-    color: '#64748B',
+    color: "#64748B",
     fontSize: 10,
     marginTop: 4,
   },
 
   hourTextMe: {
-    textAlign: 'right',
+    textAlign: "right",
     marginRight: 5,
   },
 
   hourTextOther: {
-    textAlign: 'left',
+    textAlign: "left",
     marginLeft: 5,
   },
 
   inputArea: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
+    flexDirection: "row",
+    alignItems: "flex-end",
     paddingHorizontal: 15,
     paddingVertical: 10,
-    backgroundColor: '#0B1120',
+    backgroundColor: "#0B1120",
   },
 
   inputBox: {
     flex: 1,
-    backgroundColor: '#1E293B',
+    backgroundColor: "#1E293B",
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: "#334155",
     paddingHorizontal: 15,
     paddingTop: 12,
     paddingBottom: 12,
   },
 
   input: {
-    width: '100%',
-    color: 'white',
+    width: "100%",
+    color: "white",
     fontSize: 14,
     lineHeight: 20,
     paddingTop: 0,
@@ -680,12 +645,12 @@ const styles = StyleSheet.create({
   },
 
   sendBtn: {
-    backgroundColor: '#00C9A7',
+    backgroundColor: "#00C9A7",
     width: 45,
     height: 45,
     borderRadius: 25,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     marginLeft: 10,
   },
 });
