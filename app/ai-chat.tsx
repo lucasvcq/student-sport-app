@@ -17,9 +17,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import NavBar from "../components/NavBar";
 import { db } from "../firebase/firebaseConfig";
 
-// ⚠️ SÉCURITÉ : Pour un POC, on met la clé ici.
-// En PRODUCTION, on utilise "process.env.EXPO_PUBLIC_GEMINI_API_KEY" ou une Cloud Function !
-const GEMINI_API_KEY = "METS_TA_CLE_API_ICI";
+// Récupération de la clé depuis le fichier .env (sécurisé contre les fuites GitHub)
+// ⚠️ Note : En vraie production, la méthode ultime reste une Firebase Cloud Function
+const GEMINI_API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY || "";
 const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
 // 1. DÉFINITION DU MODÈLE ET DES OUTILS (FUNCTION CALLING)
