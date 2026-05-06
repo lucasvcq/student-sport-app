@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { deleteUser, signOut } from 'firebase/auth';
-import { arrayRemove, arrayUnion, collection, doc, getDocs, onSnapshot, setDoc } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocs, onSnapshot, setDoc } from 'firebase/firestore';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,7 +14,6 @@ export default function ProfileScreen() {
   const [profile, setProfile] = useState<any>(null);
   const [allAssos, setAllAssos] = useState<any[]>([]);
   
-  // NOUVEAU : Ajout de la licence dans le formulaire
   const [form, setForm] = useState({ nom: '', prenom: '', promo: '', bio: '', licence: '' });
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
@@ -30,7 +29,7 @@ export default function ProfileScreen() {
         setForm({
           nom: data.nom || '', prenom: data.prenom || '',
           promo: data.promo || '', bio: data.bio || '', 
-          licence: data.licence || '' // NOUVEAU
+          licence: data.licence || '' 
         });
         setIsSuperAdmin(data.role === 'super_admin' || auth.currentUser?.email === 'admin@icam.fr');
       }
@@ -81,18 +80,28 @@ export default function ProfileScreen() {
     else { Alert.alert("Déconnexion", "Se déconnecter ?", [{ text: "Annuler", style: "cancel" }, { text: "Oui", style: "destructive", onPress: performLogout }]); }
   };
 
+  // NOUVEAU : LA FONCTION DE SUPPRESSION DE COMPTE
   const handleDeleteAccount = () => {
     if (isSuperAdmin) {
-      if (Platform.OS === 'web') window.alert("Le Super Admin ne peut pas être supprimé."); else Alert.alert("Sécurité", "Le Super Admin ne peut pas être supprimé."); return;
+      if (Platform.OS === 'web') window.alert("Le Super Admin ne peut pas être supprimé."); 
+      else Alert.alert("Sécurité", "Le Super Admin ne peut pas être supprimé."); 
+      return;
     }
     const performDelete = async () => {
-      try { await deleteUser(auth.currentUser!); router.replace('/'); } 
+      try {
+        const user = auth.currentUser!;
+        const uid = user.uid;
+        await deleteUser(user); // Supprime de l'Authentification Firebase
+        await deleteDoc(doc(db, "users", uid)); // Supprime le document Firestore
+        router.replace('/'); 
+      } 
       catch (error) {
-        if (Platform.OS === 'web') window.alert("Erreur : Déconnecte-toi, reconnecte-toi, puis réessaie."); else Alert.alert("Erreur de sécurité", "Déconnecte-toi puis reconnecte-toi pour supprimer ton compte.");
+        if (Platform.OS === 'web') window.alert("Erreur de sécurité : Déconnecte-toi puis reconnecte-toi pour supprimer ton compte."); 
+        else Alert.alert("Erreur de sécurité", "Déconnecte-toi puis reconnecte-toi pour supprimer ton compte. (Une reconnexion récente est exigée par Firebase).");
       }
     };
-    if (Platform.OS === 'web') { if (window.confirm("Action irréversible ! Supprimer ton compte ?")) performDelete(); } 
-    else { Alert.alert("DANGER", "Action irréversible ! Supprimer ton compte ?", [{ text: "Annuler", style: "cancel" }, { text: "Supprimer", style: "destructive", onPress: performDelete }]); }
+    if (Platform.OS === 'web') { if (window.confirm("Action irréversible ! Supprimer définitivement ton compte et toutes tes données ?")) performDelete(); } 
+    else { Alert.alert("DANGER", "Action irréversible ! Supprimer définitivement ton compte et toutes tes données ?", [{ text: "Annuler", style: "cancel" }, { text: "Supprimer", style: "destructive", onPress: performDelete }]); }
   };
 
   if (loading) return <View style={styles.centered}><ActivityIndicator color="#00C9A7" /></View>;
@@ -121,7 +130,6 @@ export default function ProfileScreen() {
             {isEditing ? <TextInput style={styles.input} value={form.promo} onChangeText={t => setForm({...form, promo: t})} keyboardType="numeric" /> : <Text style={styles.readOnlyText}>{form.promo || "Non renseignée"}</Text>}
           </View>
           
-          {/* NOUVEAU CHAMP LICENCE */}
           <View style={styles.inputGroup}>
             <Text style={styles.label}>N° de Licence Sportive</Text>
             {isEditing ? <TextInput style={styles.input} value={form.licence} onChangeText={t => setForm({...form, licence: t})} placeholder="Ex: 123456789" placeholderTextColor="#64748B" /> : <Text style={styles.readOnlyText}>{form.licence || "Non renseignée"}</Text>}
@@ -163,6 +171,14 @@ export default function ProfileScreen() {
             <Ionicons name="log-out-outline" size={20} color="#94A3B8" />
             <Text style={styles.settingBtnText}>Se déconnecter</Text>
           </TouchableOpacity>
+
+          {/* NOUVEAU : BOUTON DE SUPPRESSION */}
+          {!isSuperAdmin && (
+            <TouchableOpacity style={[styles.settingBtn, styles.dangerBtn]} onPress={handleDeleteAccount}>
+              <Ionicons name="trash-outline" size={20} color="#F87171" />
+              <Text style={[styles.settingBtnText, {color: '#F87171'}]}>Supprimer mon compte</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
       </ScrollView>
