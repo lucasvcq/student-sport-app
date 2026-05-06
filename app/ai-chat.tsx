@@ -24,7 +24,7 @@ const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
 // 1. DÉFINITION DU MODÈLE ET DES OUTILS (FUNCTION CALLING)
 const model = genAI.getGenerativeModel({
-  model: "gemini-1.5-flash",
+  model: "gemini-2.5-flash",
   tools: [
     {
       functionDeclarations: [
@@ -68,6 +68,7 @@ export default function AiChatScreen() {
   useEffect(() => {
     // Initialisation de la session de chat
     chatSessionRef.current = model.startChat({ history: [] });
+
     setMessages([
       {
         id: "1",
@@ -95,13 +96,15 @@ export default function AiChatScreen() {
       }
 
       // On ne renvoie que l'essentiel à l'IA pour économiser des tokens
-      return events.map((e) => ({
-        titre: e.titre || e.type,
-        equipe: e.assoNom || e.sport,
-        date: e.date,
-        heure: e.heure,
-        lieu: e.lieu,
-      }));
+      return {
+        events: events.map((e) => ({
+          titre: e.titre || e.type,
+          equipe: e.assoNom || e.sport,
+          date: e.date,
+          heure: e.heure,
+          lieu: e.lieu,
+        })),
+      };
     } catch (error) {
       console.error(error);
       return { error: "Impossible de lire la base de données" };
@@ -158,12 +161,23 @@ export default function AiChatScreen() {
           { id: Date.now().toString(), text: response.text(), sender: "ai" },
         ]);
       }
-    } catch (error) {
+    } catch (error: any) {
+      console.error("Erreur Gemini :", error);
+
+      let errorMsg = "Oups, j'ai eu un petit problème de connexion. 😅";
+      if (
+        error.message?.includes("503") ||
+        error.message?.includes("high demand")
+      ) {
+        errorMsg =
+          "Je suis très sollicité en ce moment par d'autres utilisateurs ! 🥵 Peux-tu patienter quelques secondes et réessayer ?";
+      }
+
       setMessages((prev) => [
         ...prev,
         {
           id: Date.now().toString(),
-          text: "Oups, j'ai eu un petit problème de connexion. 😅",
+          text: errorMsg,
           sender: "ai",
         },
       ]);
