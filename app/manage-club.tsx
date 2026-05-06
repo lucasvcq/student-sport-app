@@ -2,11 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Print from 'expo-print';
 import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { arrayRemove, arrayUnion, collection, doc, getDocs, orderBy, query, updateDoc, where } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, collection, doc, getDocs, onSnapshot, orderBy, query, updateDoc, where } from 'firebase/firestore';
 import React, { useEffect, useState } from 'react';
 import { Alert, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { db } from '../firebase/firebaseConfig';
+import { auth, db } from '../firebase/firebaseConfig';
 
 export default function ManageClubScreen() {
   const [allAssos, setAllAssos] = useState<any[]>([]);
@@ -18,6 +18,10 @@ export default function ManageClubScreen() {
 
   const [activeTab, setActiveTab] = useState<'gestion' | 'stats'>('gestion');
 
+  // Droits de l'utilisateur
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [adminAssoId, setAdminAssoId] = useState<string | null>(null);
+
   // Pour l'édition des scores
   const [scoreInputs, setScoreInputs] = useState<any>({});
   const [pointsInputs, setPointsInputs] = useState<any>({});
@@ -27,6 +31,20 @@ export default function ManageClubScreen() {
   const [showPresenceModal, setShowPresenceModal] = useState(false);
   const [currentEventForPresence, setCurrentEventForPresence] = useState<any>(null);
 
+  // 1. Récupérer les droits de l'admin actuel
+  useEffect(() => {
+    if (!auth.currentUser) return;
+    const unsubUser = onSnapshot(doc(db, "users", auth.currentUser.uid), (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        setIsSuperAdmin(data.role === 'super_admin' || auth.currentUser?.email === 'admin@icam.fr');
+        setAdminAssoId(data.adminAssoId || null);
+      }
+    });
+    return unsubUser;
+  }, []);
+
+  // 2. Charger toutes les associations et utilisateurs
   useEffect(() => {
     const fetchData = async () => {
       const snapAssos = await getDocs(collection(db, "associations"));
@@ -38,6 +56,17 @@ export default function ManageClubScreen() {
     fetchData();
   }, []);
 
+  // 3. AUTO-SÉLECTION : Si c'est un admin de sport, on pré-charge son club
+  useEffect(() => {
+    if (!isSuperAdmin && adminAssoId && allAssos.length > 0) {
+      const myAsso = allAssos.find(a => a.id === adminAssoId);
+      if (myAsso && selectedAsso?.id !== myAsso.id) {
+        setSelectedAsso(myAsso);
+      }
+    }
+  }, [isSuperAdmin, adminAssoId, allAssos]);
+
+  // 4. Charger les données du club sélectionné
   useEffect(() => {
     if (!selectedAsso) return;
 
@@ -107,7 +136,6 @@ export default function ManageClubScreen() {
     ]);
   };
 
-  // NOUVEAU : Supprimer un score
   const handleResetMatch = (event: any) => {
     Alert.alert("Annuler le résultat", "Voulez-vous effacer ce score et le remettre dans les matchs à venir ?", [
       { text: "Non", style: "cancel" },
@@ -132,13 +160,10 @@ export default function ManageClubScreen() {
   const handleForceRSVP = async (eventId: string, userId: string, status: 'present' | 'absent') => {
     try {
       await updateDoc(doc(db, "events", eventId), { [`presences.${userId}`]: status });
-      // Mise à jour de l'affichage local sans rechargement
       setEvents(events.map(e => {
         if (e.id === eventId) return { ...e, presences: { ...(e.presences || {}), [userId]: status } };
         return e;
       }));
-      
-      // On met aussi à jour l'event actuellement lu par la modal
       setCurrentEventForPresence((prev: any) => ({
         ...prev, presences: { ...(prev.presences || {}), [userId]: status }
       }));
@@ -171,7 +196,7 @@ export default function ManageClubScreen() {
           <h1>FEUILLE DE MATCH OFFICIELLE</h1>
           <div class="header-info">
             <div>
-              <p><strong>Équipe :</strong> ${selectedAsso.nom} (${selectedAsso.sport})</p>
+              <p><strong>Équipe :</strong> ${selectedAsso?.nom || 'N/A'}</p>
               <p><strong>Date :</strong> ${event.date} à ${event.heure}</p>
               <p><strong>Lieu :</strong> ${event.lieu}</p>
             </div>
@@ -222,14 +247,26 @@ export default function ManageClubScreen() {
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 100 }}>
         
-        <Text style={styles.label}>1. Sélectionne l'équipe à gérer :</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.assoScroll}>
-          {allAssos.map(asso => (
-            <TouchableOpacity key={asso.id} style={[styles.chip, selectedAsso?.id === asso.id && styles.chipActive]} onPress={() => setSelectedAsso(asso)}>
-              <Text style={[styles.chipText, selectedAsso?.id === asso.id && styles.chipTextActive]}>{asso.nom}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        {/* MENU CONDITIONNEL SELON LE ROLE */}
+        {isSuperAdmin ? (
+          <>
+            <Text style={styles.label}>1. Sélectionne l'équipe à gérer :</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.assoScroll}>
+              {allAssos.map(asso => (
+                <TouchableOpacity key={asso.id} style={[styles.chip, selectedAsso?.id === asso.id && styles.chipActive]} onPress={() => setSelectedAsso(asso)}>
+                  <Text style={[styles.chipText, selectedAsso?.id === asso.id && styles.chipTextActive]}>{asso.nom}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </>
+        ) : (
+          selectedAsso && (
+            <View style={styles.lockedAssoBox}>
+              <Text style={styles.lockedLabel}>Gestion de l'équipe :</Text>
+              <Text style={styles.lockedAssoName}>{selectedAsso.nom}</Text>
+            </View>
+          )
+        )}
 
         {selectedAsso && (
           <>
@@ -290,7 +327,7 @@ export default function ManageClubScreen() {
                 <View style={styles.section}>
                   <Text style={styles.sectionTitle}>Gérer l'effectif</Text>
                   
-                  <Text style={styles.subLabel}>Ajouter un joueur (Forcer l'adhésion)</Text>
+                  <Text style={styles.subLabel}>Ajouter un joueur</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom: 20}}>
                     {nonMembers.map(u => (
                       <TouchableOpacity key={u.id} style={styles.addPlayerCard} onPress={() => handleAddMember(u)}>
@@ -408,7 +445,7 @@ export default function ManageClubScreen() {
         )}
       </ScrollView>
 
-      {/* NOUVEAU : MODAL DE GESTION MANUELLE DES PRÉSENCES */}
+      {/* MODAL DE GESTION MANUELLE DES PRÉSENCES */}
       <Modal visible={showPresenceModal} animationType="slide" transparent={true}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
@@ -458,6 +495,12 @@ const styles = StyleSheet.create({
   
   label: { color: '#00C9A7', fontWeight: 'bold', marginBottom: 15 },
   subLabel: { color: '#94A3B8', fontSize: 12, marginBottom: 10, textTransform: 'uppercase' },
+  
+  // Style de la box quand l'admin n'a qu'un club
+  lockedAssoBox: { backgroundColor: '#00C9A715', padding: 14, borderRadius: 12, marginBottom: 20, borderWidth: 1, borderColor: '#00C9A750' },
+  lockedLabel: { color: '#94A3B8', fontSize: 12, marginBottom: 5 },
+  lockedAssoName: { color: '#00C9A7', fontSize: 18, fontWeight: 'bold' },
+
   assoScroll: { marginBottom: 20, flexGrow: 0 },
   chip: { backgroundColor: '#1E293B', paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12, marginRight: 10, borderWidth: 1, borderColor: '#334155' },
   chipActive: { backgroundColor: '#8B5CF6', borderColor: '#8B5CF6' },
