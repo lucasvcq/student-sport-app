@@ -1,45 +1,72 @@
-import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { collection, doc, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
-import React, { useEffect, useState } from 'react';
-import { Alert, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { auth, db } from '../firebase/firebaseConfig';
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import {
+  collection,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  updateDoc,
+} from "firebase/firestore";
+import React, { useEffect, useState } from "react";
+import {
+  Alert,
+  FlatList,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { auth, db, SUPER_ADMIN_EMAIL } from "../firebase/firebaseConfig";
 
 export default function ManageStats() {
   const [events, setEvents] = useState<any[]>([]);
   const [userRole, setUserRole] = useState<any>(null);
-  
+
   const [editingEvent, setEditingEvent] = useState<string | null>(null);
-  const [scoreForm, setScoreForm] = useState('');
-  const [resultForm, setResultForm] = useState<'victoire' | 'nul' | 'defaite' | null>(null);
+  const [scoreForm, setScoreForm] = useState("");
+  const [resultForm, setResultForm] = useState<
+    "victoire" | "nul" | "defaite" | null
+  >(null);
 
   useEffect(() => {
     if (!auth.currentUser) return;
 
     // 1. Droits Admin
-    const unsubUser = onSnapshot(doc(db, "users", auth.currentUser.uid), (snap) => {
-      if (snap.exists()) setUserRole(snap.data());
-    });
+    const unsubUser = onSnapshot(
+      doc(db, "users", auth.currentUser.uid),
+      (snap) => {
+        if (snap.exists()) setUserRole(snap.data());
+      },
+    );
 
     // 2. Récupérer tous les événements du plus récent au plus ancien
     const q = query(collection(db, "events"), orderBy("createdAt", "desc"));
     const unsubEvents = onSnapshot(q, (snapshot) => {
-      setEvents(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+      setEvents(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
     });
 
-    return () => { unsubUser(); unsubEvents(); };
+    return () => {
+      unsubUser();
+      unsubEvents();
+    };
   }, []);
 
-  const isSuperAdmin = userRole?.role === 'super_admin' || auth.currentUser?.email === 'admin@icam.fr';
-  
+  const isSuperAdmin =
+    userRole?.role === "super_admin" ||
+    auth.currentUser?.email === SUPER_ADMIN_EMAIL;
+
   // Filtrer les événements : le Super Admin voit tout, l'Admin Sport ne voit que les matchs de son club
-  const visibleEvents = isSuperAdmin ? events : events.filter(e => e.assoId === userRole?.adminAssoId);
+  const visibleEvents = isSuperAdmin
+    ? events
+    : events.filter((e) => e.assoId === userRole?.adminAssoId);
 
   const handleEditClick = (event: any) => {
     setEditingEvent(event.id);
-    setScoreForm(event.score || '');
-    setResultForm(event.resultat || 'victoire');
+    setScoreForm(event.score || "");
+    setResultForm(event.resultat || "victoire");
   };
 
   const saveMatchResult = async (eventId: string) => {
@@ -47,7 +74,7 @@ export default function ManageStats() {
       await updateDoc(doc(db, "events", eventId), {
         score: scoreForm,
         resultat: resultForm,
-        status: 'joue' // On marque le match comme terminé
+        status: "joue", // On marque le match comme terminé
       });
       setEditingEvent(null);
     } catch (e) {
@@ -58,52 +85,132 @@ export default function ManageStats() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={{padding: 5}}><Ionicons name="arrow-back" size={24} color="white" /></TouchableOpacity>
+        <TouchableOpacity onPress={() => router.back()} style={{ padding: 5 }}>
+          <Ionicons name="arrow-back" size={24} color="white" />
+        </TouchableOpacity>
         <Text style={styles.title}>Résultats des Matchs</Text>
       </View>
 
       <FlatList
         data={visibleEvents}
-        keyExtractor={item => item.id}
-        contentContainerStyle={{padding: 15}}
-        ListEmptyComponent={<Text style={{color: '#64748B', textAlign: 'center'}}>Aucun match trouvé.</Text>}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={{ padding: 15 }}
+        ListEmptyComponent={
+          <Text style={{ color: "#64748B", textAlign: "center" }}>
+            Aucun match trouvé.
+          </Text>
+        }
         renderItem={({ item }) => (
           <View style={styles.eventCard}>
             <View style={styles.eventInfo}>
               <Text style={styles.eventAsso}>{item.assoNom}</Text>
-              <Text style={styles.eventDate}>{item.date} - {item.lieu}</Text>
+              <Text style={styles.eventDate}>
+                {item.date} - {item.lieu}
+              </Text>
             </View>
 
             {editingEvent === item.id ? (
               <View style={styles.editSection}>
                 <Text style={styles.label}>Score final (ex: 3-1)</Text>
-                <TextInput style={styles.input} value={scoreForm} onChangeText={setScoreForm} placeholder="Score..." placeholderTextColor="#64748B" />
-                
+                <TextInput
+                  style={styles.input}
+                  value={scoreForm}
+                  onChangeText={setScoreForm}
+                  placeholder="Score..."
+                  placeholderTextColor="#64748B"
+                />
+
                 <Text style={styles.label}>Résultat du club</Text>
                 <View style={styles.resultOptions}>
-                  <TouchableOpacity style={[styles.resBtn, resultForm === 'victoire' && {backgroundColor: '#00C9A7'}]} onPress={() => setResultForm('victoire')}><Text style={{color: 'white', fontSize: 10}}>Victoire</Text></TouchableOpacity>
-                  <TouchableOpacity style={[styles.resBtn, resultForm === 'nul' && {backgroundColor: '#94A3B8'}]} onPress={() => setResultForm('nul')}><Text style={{color: 'white', fontSize: 10}}>Nul</Text></TouchableOpacity>
-                  <TouchableOpacity style={[styles.resBtn, resultForm === 'defaite' && {backgroundColor: '#F87171'}]} onPress={() => setResultForm('defaite')}><Text style={{color: 'white', fontSize: 10}}>Défaite</Text></TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.resBtn,
+                      resultForm === "victoire" && {
+                        backgroundColor: "#00C9A7",
+                      },
+                    ]}
+                    onPress={() => setResultForm("victoire")}
+                  >
+                    <Text style={{ color: "white", fontSize: 10 }}>
+                      Victoire
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.resBtn,
+                      resultForm === "nul" && { backgroundColor: "#94A3B8" },
+                    ]}
+                    onPress={() => setResultForm("nul")}
+                  >
+                    <Text style={{ color: "white", fontSize: 10 }}>Nul</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.resBtn,
+                      resultForm === "defaite" && {
+                        backgroundColor: "#F87171",
+                      },
+                    ]}
+                    onPress={() => setResultForm("defaite")}
+                  >
+                    <Text style={{ color: "white", fontSize: 10 }}>
+                      Défaite
+                    </Text>
+                  </TouchableOpacity>
                 </View>
 
-                <TouchableOpacity style={styles.saveBtn} onPress={() => saveMatchResult(item.id)}>
-                  <Text style={{color: 'white', fontWeight: 'bold', textAlign: 'center'}}>Valider le résultat</Text>
+                <TouchableOpacity
+                  style={styles.saveBtn}
+                  onPress={() => saveMatchResult(item.id)}
+                >
+                  <Text
+                    style={{
+                      color: "white",
+                      fontWeight: "bold",
+                      textAlign: "center",
+                    }}
+                  >
+                    Valider le résultat
+                  </Text>
                 </TouchableOpacity>
               </View>
             ) : (
               <View style={styles.resultDisplay}>
-                {item.status === 'joue' ? (
-                  <View style={{alignItems: 'flex-end', marginRight: 15}}>
-                    <Text style={[styles.scoreText, 
-                      item.resultat === 'victoire' ? {color: '#00C9A7'} : 
-                      item.resultat === 'defaite' ? {color: '#F87171'} : {color: '#94A3B8'}
-                    ]}>{item.score}</Text>
-                    <Text style={{color: '#64748B', fontSize: 10, textTransform: 'uppercase'}}>{item.resultat}</Text>
+                {item.status === "joue" ? (
+                  <View style={{ alignItems: "flex-end", marginRight: 15 }}>
+                    <Text
+                      style={[
+                        styles.scoreText,
+                        item.resultat === "victoire"
+                          ? { color: "#00C9A7" }
+                          : item.resultat === "defaite"
+                            ? { color: "#F87171" }
+                            : { color: "#94A3B8" },
+                      ]}
+                    >
+                      {item.score}
+                    </Text>
+                    <Text
+                      style={{
+                        color: "#64748B",
+                        fontSize: 10,
+                        textTransform: "uppercase",
+                      }}
+                    >
+                      {item.resultat}
+                    </Text>
                   </View>
                 ) : (
-                  <Text style={{color: '#F59E0B', marginRight: 15, fontSize: 12}}>À venir</Text>
+                  <Text
+                    style={{ color: "#F59E0B", marginRight: 15, fontSize: 12 }}
+                  >
+                    À venir
+                  </Text>
                 )}
-                <TouchableOpacity onPress={() => handleEditClick(item)} style={styles.editIconBtn}>
+                <TouchableOpacity
+                  onPress={() => handleEditClick(item)}
+                  style={styles.editIconBtn}
+                >
                   <Ionicons name="pencil" size={18} color="white" />
                 </TouchableOpacity>
               </View>
@@ -116,20 +223,56 @@ export default function ManageStats() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B1120' },
-  header: { flexDirection: 'row', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#1E293B' },
-  title: { fontSize: 20, fontWeight: 'bold', color: 'white', marginLeft: 15 },
-  eventCard: { backgroundColor: '#1E293B', padding: 15, borderRadius: 12, marginBottom: 15, borderWidth: 1, borderColor: '#334155' },
-  eventInfo: { marginBottom: 10, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#334155' },
-  eventAsso: { color: 'white', fontWeight: 'bold', fontSize: 16 },
-  eventDate: { color: '#94A3B8', fontSize: 12, marginTop: 4 },
-  resultDisplay: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
-  scoreText: { fontSize: 20, fontWeight: 'bold' },
-  editIconBtn: { backgroundColor: '#334155', padding: 8, borderRadius: 8 },
+  container: { flex: 1, backgroundColor: "#0B1120" },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: "#1E293B",
+  },
+  title: { fontSize: 20, fontWeight: "bold", color: "white", marginLeft: 15 },
+  eventCard: {
+    backgroundColor: "#1E293B",
+    padding: 15,
+    borderRadius: 12,
+    marginBottom: 15,
+    borderWidth: 1,
+    borderColor: "#334155",
+  },
+  eventInfo: {
+    marginBottom: 10,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "#334155",
+  },
+  eventAsso: { color: "white", fontWeight: "bold", fontSize: 16 },
+  eventDate: { color: "#94A3B8", fontSize: 12, marginTop: 4 },
+  resultDisplay: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    alignItems: "center",
+  },
+  scoreText: { fontSize: 20, fontWeight: "bold" },
+  editIconBtn: { backgroundColor: "#334155", padding: 8, borderRadius: 8 },
   editSection: { marginTop: 10 },
-  label: { color: '#94A3B8', fontSize: 12, marginBottom: 5 },
-  input: { backgroundColor: '#0B1120', color: 'white', borderWidth: 1, borderColor: '#334155', borderRadius: 8, padding: 10, marginBottom: 15 },
-  resultOptions: { flexDirection: 'row', gap: 10, marginBottom: 15 },
-  resBtn: { flex: 1, padding: 10, borderRadius: 8, backgroundColor: '#334155', alignItems: 'center' },
-  saveBtn: { backgroundColor: '#3B82F6', padding: 12, borderRadius: 8 }
+  label: { color: "#94A3B8", fontSize: 12, marginBottom: 5 },
+  input: {
+    backgroundColor: "#0B1120",
+    color: "white",
+    borderWidth: 1,
+    borderColor: "#334155",
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 15,
+  },
+  resultOptions: { flexDirection: "row", gap: 10, marginBottom: 15 },
+  resBtn: {
+    flex: 1,
+    padding: 10,
+    borderRadius: 8,
+    backgroundColor: "#334155",
+    alignItems: "center",
+  },
+  saveBtn: { backgroundColor: "#3B82F6", padding: 12, borderRadius: 8 },
 });
