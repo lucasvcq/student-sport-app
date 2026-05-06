@@ -6,6 +6,8 @@ import {
   doc,
   getDocs,
   onSnapshot,
+  query,
+  where
 } from 'firebase/firestore';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -27,6 +29,10 @@ import { auth, db } from '../firebase/firebaseConfig';
 export default function CreateEventScreen() {
   const [allAssos, setAllAssos] = useState<any[]>([]);
   const [selectedAsso, setSelectedAsso] = useState<any>(null);
+  
+  // NOUVEAU : Etats pour la sélection des joueurs
+  const [assoPlayers, setAssoPlayers] = useState<any[]>([]);
+  const [selectedPlayers, setSelectedPlayers] = useState<string[]>([]);
 
   const [form, setForm] = useState({
     titre: '',
@@ -99,6 +105,32 @@ export default function CreateEventScreen() {
 
     return unsubUser;
   }, []);
+
+  // NOUVEAU : Dès qu'une association est choisie, on charge ses joueurs
+  useEffect(() => {
+    if (!selectedAsso) {
+      setAssoPlayers([]);
+      setSelectedPlayers([]);
+      return;
+    }
+    const fetchPlayers = async () => {
+      const q = query(
+        collection(db, 'users'),
+        where('associations', 'array-contains', selectedAsso.id)
+      );
+      const playersSnap = await getDocs(q);
+      setAssoPlayers(playersSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+    };
+    fetchPlayers();
+  }, [selectedAsso]);
+
+  const togglePlayer = (id: string) => {
+    if (selectedPlayers.includes(id)) {
+      setSelectedPlayers(selectedPlayers.filter(pId => pId !== id));
+    } else {
+      setSelectedPlayers([...selectedPlayers, id]);
+    }
+  };
 
   const formatDate = (date: Date) => {
     const day = String(date.getDate()).padStart(2, '0');
@@ -218,6 +250,11 @@ export default function CreateEventScreen() {
     setLoading(true);
 
     try {
+      // On convertit les IDs sélectionnés en noms pour la base de données
+      const selectedPlayerNames = assoPlayers
+        .filter(p => selectedPlayers.includes(p.id))
+        .map(p => `${p.prenom} ${p.nom}`);
+
       await addDoc(collection(db, 'events'), {
         assoId: selectedAsso.id,
         assoNom: selectedAsso.nom,
@@ -227,7 +264,8 @@ export default function CreateEventScreen() {
         heure: form.heure,
         duree: form.duree,
         lieu: form.lieu,
-        joueursIds: [],
+        joueursIds: selectedPlayers, // NOUVEAU
+        joueurs: selectedPlayerNames, // NOUVEAU
         presences: {},
         createdAt: new Date().toISOString(),
       });
@@ -448,6 +486,42 @@ export default function CreateEventScreen() {
               }))
             }
           />
+
+          {/* NOUVEAU : Liste des joueurs à convoquer */}
+          {selectedAsso && (
+            <>
+              <Text style={styles.playersLabel}>Joueurs convoqués</Text>
+
+              {assoPlayers.length === 0 ? (
+                <Text style={{ color: '#64748B' }}>
+                  Aucun joueur dans ce club pour le moment.
+                </Text>
+              ) : (
+                assoPlayers.map(p => {
+                  const isSelected = selectedPlayers.includes(p.id);
+
+                  return (
+                    <TouchableOpacity
+                      key={p.id}
+                      style={[styles.player, isSelected && styles.playerActive]}
+                      onPress={() => togglePlayer(p.id)}
+                    >
+                      <Ionicons
+                        name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
+                        size={20}
+                        color={isSelected ? '#00C9A7' : '#64748B'}
+                        style={{ marginRight: 10 }}
+                      />
+
+                      <Text style={{ color: isSelected ? 'white' : '#94A3B8' }}>
+                        {p.prenom} {p.nom}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })
+              )}
+            </>
+          )}
 
           <TouchableOpacity
             style={styles.publishBtn}
@@ -740,12 +814,36 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
+  // NOUVEAUX STYLES POUR LA LISTE DES JOUEURS
+  playersLabel: {
+    color: '#00C9A7',
+    fontWeight: 'bold',
+    marginBottom: 8,
+    marginTop: 5,
+  },
+
+  player: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 15,
+    backgroundColor: '#1E293B',
+    borderRadius: 10,
+    marginTop: 5,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+
+  playerActive: {
+    borderColor: '#00C9A7',
+    backgroundColor: '#00C9A720',
+  },
+
   publishBtn: {
     backgroundColor: '#3B82F6',
     padding: 20,
     borderRadius: 15,
     alignItems: 'center',
-    marginTop: 10,
+    marginTop: 30,
   },
 
   publishText: {
