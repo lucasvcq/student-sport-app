@@ -328,7 +328,7 @@ export default function ManageClubScreen() {
               )
               .join("")}
           </table>
-          <div class="footer">Document - Édité le ${new Date().toLocaleDateString("fr-FR")}</div>
+          <div class="footer">Document ACADEM - Édité le ${new Date().toLocaleDateString("fr-FR")}</div>
         </body>
       </html>
     `;
