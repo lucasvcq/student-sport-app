@@ -1,5 +1,5 @@
-import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import {
   collection,
   doc,
@@ -10,8 +10,8 @@ import {
   query,
   updateDoc,
   where,
-} from 'firebase/firestore';
-import React, { useEffect, useState } from 'react';
+} from "firebase/firestore";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -22,15 +22,15 @@ import {
   Text,
   TouchableOpacity,
   View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import NavBar from '../components/NavBar';
-import { auth, db } from '../firebase/firebaseConfig';
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import NavBar from "../components/NavBar";
+import { auth, db } from "../firebase/firebaseConfig";
 
-const ASSO_LOGO_VOLLEY = require('../assets/images/Logo_Volley.png');
-const ASSO_LOGO_FOOT = require('../assets/images/Logo_Foot.png');
-const ASSO_LOGO_BASKET = require('../assets/images/Logo_Basket.png');
-const ASSO_LOGO_RUN = require('../assets/images/Logo_Run.png');
+const ASSO_LOGO_VOLLEY = require("../assets/images/Logo_Volley.png");
+const ASSO_LOGO_FOOT = require("../assets/images/Logo_Foot.png");
+const ASSO_LOGO_BASKET = require("../assets/images/Logo_Basket.png");
+const ASSO_LOGO_RUN = require("../assets/images/Logo_Run.png");
 
 export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
@@ -42,34 +42,34 @@ export default function HomeScreen() {
 
   const [showMembersModal, setShowMembersModal] = useState(false);
   const [currentAsso, setCurrentAsso] = useState<any>(null);
-  const [modalTab, setModalTab] = useState<'membres' | 'stats'>('membres');
+  const [modalTab, setModalTab] = useState<"membres" | "stats">("membres");
   const [selectedAssoMembers, setSelectedAssoMembers] = useState<any[]>([]);
   const [assoHistory, setAssoHistory] = useState<any[]>([]);
 
-  const normalizeText = (text: string = '') => {
+  const normalizeText = (text: string = "") => {
     return text
       .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[\s_-]/g, '');
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[\s_-]/g, "");
   };
 
   const getAssoLogo = (assoName?: string, assoId?: string) => {
-    const value = normalizeText(`${assoName || ''} ${assoId || ''}`);
+    const value = normalizeText(`${assoName || ""} ${assoId || ""}`);
 
-    if (value.includes('run')) return ASSO_LOGO_RUN;
+    if (value.includes("run")) return ASSO_LOGO_RUN;
 
     if (
-      value.includes('foot') ||
-      value.includes('fc') ||
-      value.includes('football')
+      value.includes("foot") ||
+      value.includes("fc") ||
+      value.includes("football")
     ) {
       return ASSO_LOGO_FOOT;
     }
 
-    if (value.includes('basket')) return ASSO_LOGO_BASKET;
+    if (value.includes("basket")) return ASSO_LOGO_BASKET;
 
-    if (value.includes('volley') || value.includes('volleyball')) {
+    if (value.includes("volley") || value.includes("volleyball")) {
       return ASSO_LOGO_VOLLEY;
     }
 
@@ -80,16 +80,18 @@ export default function HomeScreen() {
     if (event.titre) return event.titre;
 
     if (event.type) {
-      return String(event.type).charAt(0).toUpperCase() + String(event.type).slice(1);
+      return (
+        String(event.type).charAt(0).toUpperCase() + String(event.type).slice(1)
+      );
     }
 
-    return 'Événement';
+    return "Événement";
   };
 
   const formatHour = (hour: string) => {
-    if (!hour) return '';
+    if (!hour) return "";
 
-    return String(hour).replace(':', 'h');
+    return String(hour).replace(":", "h");
   };
 
   const isVictory = (event: any) => {
@@ -97,33 +99,35 @@ export default function HomeScreen() {
   };
 
   const getResultColor = (event: any) => {
-    return isVictory(event) ? '#00C9A7' : '#F87171';
+    return isVictory(event) ? "#00C9A7" : "#F87171";
   };
 
   const getResultBackgroundColor = (event: any) => {
-    return isVictory(event) ? '#00C9A720' : '#F8717120';
+    return isVictory(event) ? "#00C9A720" : "#F8717120";
   };
 
   const getResultBorderColor = (event: any) => {
-    return isVictory(event) ? '#00C9A750' : '#F8717150';
+    return isVictory(event) ? "#00C9A750" : "#F8717150";
   };
 
   useEffect(() => {
     if (!auth.currentUser) return;
 
     const newsQ = query(
-      collection(db, 'news'),
-      orderBy('createdAt', 'desc'),
-      limit(3)
+      collection(db, "news"),
+      orderBy("createdAt", "desc"),
+      limit(3),
     );
 
-    const unsubNews = onSnapshot(newsQ, snap => {
-      setNews(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    const unsubNews = onSnapshot(newsQ, (snap) => {
+      setNews(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     });
 
+    let unsubEvents: (() => void) | null = null;
+
     const unsubUser = onSnapshot(
-      doc(db, 'users', auth.currentUser.uid),
-      async userSnap => {
+      doc(db, "users", auth.currentUser.uid),
+      async (userSnap) => {
         if (userSnap.exists()) {
           const data = userSnap.data();
           setUserData(data);
@@ -132,28 +136,32 @@ export default function HomeScreen() {
 
           if (assoIds.length > 0) {
             const assosQuery = query(
-              collection(db, 'associations'),
-              where('__name__', 'in', assoIds)
+              collection(db, "associations"),
+              where("__name__", "in", assoIds),
             );
 
             const assoSnaps = await getDocs(assosQuery);
-            setMyAssos(assoSnaps.docs.map(d => ({ id: d.id, ...d.data() })));
+            setMyAssos(assoSnaps.docs.map((d) => ({ id: d.id, ...d.data() })));
 
             const eventsQuery = query(
-              collection(db, 'events'),
-              where('assoId', 'in', assoIds),
-              orderBy('createdAt', 'desc')
+              collection(db, "events"),
+              where("assoId", "in", assoIds),
+              orderBy("createdAt", "desc"),
             );
 
-            onSnapshot(eventsQuery, eventSnaps => {
-              const allEvts = eventSnaps.docs.map(d => ({
+            if (unsubEvents) unsubEvents();
+
+            unsubEvents = onSnapshot(eventsQuery, (eventSnaps) => {
+              const allEvts = eventSnaps.docs.map((d) => ({
                 id: d.id,
                 ...d.data(),
               }));
 
-              setUpcomingEvents(allEvts.filter((e: any) => e.status !== 'joue'));
+              setUpcomingEvents(
+                allEvts.filter((e: any) => e.status !== "joue"),
+              );
               setPastEvents(
-                allEvts.filter((e: any) => e.status === 'joue').slice(0, 5)
+                allEvts.filter((e: any) => e.status === "joue").slice(0, 5),
               );
             });
           } else {
@@ -162,53 +170,54 @@ export default function HomeScreen() {
             setPastEvents([]);
           }
         } else {
-          setUserData({ prenom: 'Étudiant' });
+          setUserData({ prenom: "Étudiant" });
           setMyAssos([]);
           setUpcomingEvents([]);
           setPastEvents([]);
         }
 
         setLoading(false);
-      }
+      },
     );
 
     return () => {
       unsubUser();
+      if (unsubEvents) unsubEvents();
       unsubNews();
     };
   }, [auth.currentUser]);
 
-  const handleRSVP = async (eventId: string, status: 'present' | 'absent') => {
+  const handleRSVP = async (eventId: string, status: "present" | "absent") => {
     try {
-      await updateDoc(doc(db, 'events', eventId), {
+      await updateDoc(doc(db, "events", eventId), {
         [`presences.${auth.currentUser!.uid}`]: status,
       });
     } catch (e) {
-      console.log('Erreur RSVP', e);
+      console.log("Erreur RSVP", e);
     }
   };
 
   const openClubSheet = async (asso: any) => {
     setCurrentAsso(asso);
-    setModalTab('membres');
+    setModalTab("membres");
 
     const qUsers = query(
-      collection(db, 'users'),
-      where('associations', 'array-contains', asso.id)
+      collection(db, "users"),
+      where("associations", "array-contains", asso.id),
     );
 
     const snapUsers = await getDocs(qUsers);
-    const membersData = snapUsers.docs.map(d => ({ id: d.id, ...d.data() }));
+    const membersData = snapUsers.docs.map((d) => ({ id: d.id, ...d.data() }));
     setSelectedAssoMembers(membersData);
 
     const qEvents = query(
-      collection(db, 'events'),
-      where('assoId', '==', asso.id),
-      where('status', '==', 'joue')
+      collection(db, "events"),
+      where("assoId", "==", asso.id),
+      where("status", "==", "joue"),
     );
 
     const snapEvents = await getDocs(qEvents);
-    setAssoHistory(snapEvents.docs.map(d => ({ id: d.id, ...d.data() })));
+    setAssoHistory(snapEvents.docs.map((d) => ({ id: d.id, ...d.data() })));
 
     setShowMembersModal(true);
   };
@@ -216,9 +225,11 @@ export default function HomeScreen() {
   const totalMatchs = assoHistory.length;
   const totalPoints = assoHistory.reduce(
     (sum, match) => sum + (match.pointsGagnes || 0),
-    0
+    0,
   );
-  const nbVictoires = assoHistory.filter(e => (e.pointsGagnes || 0) >= 3).length;
+  const nbVictoires = assoHistory.filter(
+    (e) => (e.pointsGagnes || 0) >= 3,
+  ).length;
   const nbDefaites = totalMatchs - nbVictoires;
 
   if (loading) {
@@ -241,7 +252,7 @@ export default function HomeScreen() {
             <Text style={styles.sectionTitle}>À la une</Text>
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {news.map(n => (
+              {news.map((n) => (
                 <View key={n.id} style={styles.newsCard}>
                   <Image
                     source={getAssoLogo(n.assoNom, n.assoId)}
@@ -263,7 +274,7 @@ export default function HomeScreen() {
           <Text style={styles.sectionTitle}>Mes Clubs</Text>
 
           {myAssos.length === 0 ? (
-            <Text style={{ color: '#64748B' }}>
+            <Text style={{ color: "#64748B" }}>
               Tu n'es dans aucun club pour le moment.
             </Text>
           ) : (
@@ -272,7 +283,7 @@ export default function HomeScreen() {
               showsHorizontalScrollIndicator={false}
               style={styles.assoList}
             >
-              {myAssos.map(asso => (
+              {myAssos.map((asso) => (
                 <View key={asso.id} style={styles.assoCard}>
                   <Image
                     source={getAssoLogo(asso.nom, asso.id)}
@@ -284,17 +295,17 @@ export default function HomeScreen() {
 
                   <View style={styles.assoActions}>
                     <TouchableOpacity
-                      style={[styles.actionBtn, { backgroundColor: '#8B5CF6' }]}
+                      style={[styles.actionBtn, { backgroundColor: "#8B5CF6" }]}
                       onPress={() => openClubSheet(asso)}
                     >
                       <Ionicons name="stats-chart" size={16} color="white" />
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                      style={[styles.actionBtn, { backgroundColor: '#3B82F6' }]}
+                      style={[styles.actionBtn, { backgroundColor: "#3B82F6" }]}
                       onPress={() =>
                         router.push({
-                          pathname: '/chat',
+                          pathname: "/chat",
                           params: {
                             assoId: asso.id,
                             assoNom: asso.nom,
@@ -315,7 +326,7 @@ export default function HomeScreen() {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Derniers résultats</Text>
 
-            {pastEvents.map(event => {
+            {pastEvents.map((event) => {
               const resultColor = getResultColor(event);
 
               return (
@@ -370,9 +381,11 @@ export default function HomeScreen() {
           <Text style={styles.sectionTitle}>Prochains rendez-vous</Text>
 
           {upcomingEvents.length === 0 ? (
-            <Text style={{ color: '#64748B' }}>Rien de prévu pour le moment.</Text>
+            <Text style={{ color: "#64748B" }}>
+              Rien de prévu pour le moment.
+            </Text>
           ) : (
-            upcomingEvents.map(event => {
+            upcomingEvents.map((event) => {
               const myStatus = event.presences
                 ? event.presences[auth.currentUser!.uid]
                 : null;
@@ -402,28 +415,28 @@ export default function HomeScreen() {
                     <TouchableOpacity
                       style={[
                         styles.rsvpBtn,
-                        myStatus === 'present' && styles.rsvpPresent,
+                        myStatus === "present" && styles.rsvpPresent,
                       ]}
-                      onPress={() => handleRSVP(event.id, 'present')}
+                      onPress={() => handleRSVP(event.id, "present")}
                     >
                       <Ionicons
                         name="checkmark"
                         size={20}
-                        color={myStatus === 'present' ? 'white' : '#94A3B8'}
+                        color={myStatus === "present" ? "white" : "#94A3B8"}
                       />
                     </TouchableOpacity>
 
                     <TouchableOpacity
                       style={[
                         styles.rsvpBtn,
-                        myStatus === 'absent' && styles.rsvpAbsent,
+                        myStatus === "absent" && styles.rsvpAbsent,
                       ]}
-                      onPress={() => handleRSVP(event.id, 'absent')}
+                      onPress={() => handleRSVP(event.id, "absent")}
                     >
                       <Ionicons
                         name="close"
                         size={20}
-                        color={myStatus === 'absent' ? 'white' : '#94A3B8'}
+                        color={myStatus === "absent" ? "white" : "#94A3B8"}
                       />
                     </TouchableOpacity>
                   </View>
@@ -434,7 +447,11 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
-      <Modal visible={showMembersModal} animationType="slide" transparent={true}>
+      <Modal
+        visible={showMembersModal}
+        animationType="slide"
+        transparent={true}
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
@@ -457,14 +474,14 @@ export default function HomeScreen() {
               <TouchableOpacity
                 style={[
                   styles.tabBtn,
-                  modalTab === 'membres' && styles.tabBtnActive,
+                  modalTab === "membres" && styles.tabBtnActive,
                 ]}
-                onPress={() => setModalTab('membres')}
+                onPress={() => setModalTab("membres")}
               >
                 <Text
                   style={[
                     styles.tabText,
-                    modalTab === 'membres' && styles.tabTextActive,
+                    modalTab === "membres" && styles.tabTextActive,
                   ]}
                 >
                   L'Équipe
@@ -474,14 +491,14 @@ export default function HomeScreen() {
               <TouchableOpacity
                 style={[
                   styles.tabBtn,
-                  modalTab === 'stats' && styles.tabBtnActive,
+                  modalTab === "stats" && styles.tabBtnActive,
                 ]}
-                onPress={() => setModalTab('stats')}
+                onPress={() => setModalTab("stats")}
               >
                 <Text
                   style={[
                     styles.tabText,
-                    modalTab === 'stats' && styles.tabTextActive,
+                    modalTab === "stats" && styles.tabTextActive,
                   ]}
                 >
                   Stats & Historique
@@ -489,14 +506,14 @@ export default function HomeScreen() {
               </TouchableOpacity>
             </View>
 
-            {modalTab === 'membres' ? (
+            {modalTab === "membres" ? (
               <FlatList
                 data={selectedAssoMembers}
-                keyExtractor={item => item.id}
+                keyExtractor={(item) => item.id}
                 renderItem={({ item }) => (
                   <View style={styles.memberItem}>
                     <View style={styles.memberAvatar}>
-                      <Text style={{ color: 'white', fontWeight: 'bold' }}>
+                      <Text style={{ color: "white", fontWeight: "bold" }}>
                         {item.prenom?.[0]}
                         {item.nom?.[0]}
                       </Text>
@@ -507,7 +524,7 @@ export default function HomeScreen() {
                         {item.prenom} {item.nom}
                       </Text>
                       <Text style={styles.memberPromo}>
-                        Promo {item.promo || 'N/A'}
+                        Promo {item.promo || "N/A"}
                       </Text>
                     </View>
                   </View>
@@ -517,55 +534,57 @@ export default function HomeScreen() {
               <ScrollView>
                 <View style={styles.statsBlock}>
                   <View style={styles.statBox}>
-                    <Text style={[styles.statNum, { color: '#3B82F6' }]}>
+                    <Text style={[styles.statNum, { color: "#3B82F6" }]}>
                       {totalMatchs}
                     </Text>
                     <Text style={styles.statLabel}>Matchs</Text>
                   </View>
 
                   <View style={styles.statBox}>
-                    <Text style={[styles.statNum, { color: '#00C9A7' }]}>
+                    <Text style={[styles.statNum, { color: "#00C9A7" }]}>
                       {totalPoints}
                     </Text>
                     <Text style={styles.statLabel}>Pts Gagnés</Text>
                   </View>
 
                   <View style={styles.statBox}>
-                    <Text style={[styles.statNum, { color: '#F87171' }]}>
+                    <Text style={[styles.statNum, { color: "#F87171" }]}>
                       {nbDefaites}
                     </Text>
                     <Text style={styles.statLabel}>Perdus</Text>
                   </View>
                 </View>
 
-                <Text style={styles.historyTitle}>Historique des rencontres</Text>
+                <Text style={styles.historyTitle}>
+                  Historique des rencontres
+                </Text>
 
                 {assoHistory.length === 0 ? (
-                  <Text style={{ color: '#64748B', fontStyle: 'italic' }}>
+                  <Text style={{ color: "#64748B", fontStyle: "italic" }}>
                     Aucun match joué pour le moment.
                   </Text>
                 ) : (
-                  assoHistory.map(match => {
+                  assoHistory.map((match) => {
                     const presentsIds = match.presences
                       ? Object.keys(match.presences).filter(
-                          id => match.presences[id] === 'present'
+                          (id) => match.presences[id] === "present",
                         )
                       : [];
 
                     const presentsNames = selectedAssoMembers
-                      .filter(m => presentsIds.includes(m.id))
-                      .map(m => m.prenom);
+                      .filter((m) => presentsIds.includes(m.id))
+                      .map((m) => m.prenom);
 
                     return (
                       <View key={match.id} style={styles.historyCard}>
                         <View
                           style={{
-                            flexDirection: 'row',
-                            justifyContent: 'space-between',
+                            flexDirection: "row",
+                            justifyContent: "space-between",
                             marginBottom: 10,
                           }}
                         >
-                          <Text style={{ color: 'white', fontWeight: 'bold' }}>
+                          <Text style={{ color: "white", fontWeight: "bold" }}>
                             {match.date}
                           </Text>
 
@@ -573,20 +592,20 @@ export default function HomeScreen() {
                             style={[
                               styles.historyScore,
                               (match.pointsGagnes || 0) >= 3
-                                ? { color: '#00C9A7' }
+                                ? { color: "#00C9A7" }
                                 : match.pointsGagnes === 0
-                                ? { color: '#F87171' }
-                                : { color: '#F59E0B' },
+                                  ? { color: "#F87171" }
+                                  : { color: "#F59E0B" },
                             ]}
                           >
-                            {match.score || 'Joué'}
+                            {match.score || "Joué"}
                           </Text>
                         </View>
 
                         <View style={styles.historyPresentsBlock}>
                           <Text
                             style={{
-                              color: '#94A3B8',
+                              color: "#94A3B8",
                               fontSize: 12,
                               marginBottom: 5,
                             }}
@@ -596,21 +615,23 @@ export default function HomeScreen() {
 
                           <View
                             style={{
-                              flexDirection: 'row',
-                              flexWrap: 'wrap',
+                              flexDirection: "row",
+                              flexWrap: "wrap",
                               gap: 5,
                             }}
                           >
                             {presentsNames.map((name, i) => (
                               <View key={i} style={styles.presentBadge}>
-                                <Text style={{ color: '#00C9A7', fontSize: 10 }}>
+                                <Text
+                                  style={{ color: "#00C9A7", fontSize: 10 }}
+                                >
                                   {name}
                                 </Text>
                               </View>
                             ))}
 
                             {presentsNames.length === 0 && (
-                              <Text style={{ color: '#64748B', fontSize: 10 }}>
+                              <Text style={{ color: "#64748B", fontSize: 10 }}>
                                 Aucun joueur listé.
                               </Text>
                             )}
@@ -634,14 +655,14 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0B1120',
-    width: '100%',
+    backgroundColor: "#0B1120",
+    width: "100%",
   },
 
   centered: {
     flex: 1,
-    backgroundColor: '#0B1120',
-    justifyContent: 'center',
+    backgroundColor: "#0B1120",
+    justifyContent: "center",
   },
 
   scrollContent: {
@@ -656,8 +677,8 @@ const styles = StyleSheet.create({
 
   welcome: {
     fontSize: 30,
-    fontWeight: 'bold',
-    color: 'white',
+    fontWeight: "bold",
+    color: "white",
   },
 
   section: {
@@ -665,9 +686,9 @@ const styles = StyleSheet.create({
   },
 
   sectionTitle: {
-    color: 'white',
+    color: "white",
     fontSize: 20,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     marginBottom: 15,
   },
 
@@ -676,16 +697,16 @@ const styles = StyleSheet.create({
   },
 
   newsCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F59E0B20',
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F59E0B20",
     padding: 15,
     borderRadius: 15,
     marginRight: 15,
     width: 300,
     minHeight: 95,
     borderWidth: 1,
-    borderColor: '#F59E0B50',
+    borderColor: "#F59E0B50",
   },
 
   newsLogoLarge: {
@@ -693,9 +714,9 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 26,
     marginRight: 12,
-    backgroundColor: '#0B1120',
+    backgroundColor: "#0B1120",
     borderWidth: 1,
-    borderColor: '#F59E0B50',
+    borderColor: "#F59E0B50",
   },
 
   newsContent: {
@@ -703,32 +724,32 @@ const styles = StyleSheet.create({
   },
 
   newsAsso: {
-    color: '#F59E0B',
-    fontWeight: 'bold',
+    color: "#F59E0B",
+    fontWeight: "bold",
     fontSize: 12,
     marginBottom: 5,
-    textTransform: 'uppercase',
+    textTransform: "uppercase",
   },
 
   newsText: {
-    color: 'white',
+    color: "white",
     fontSize: 14,
     lineHeight: 20,
   },
 
   assoList: {
-    flexDirection: 'row',
+    flexDirection: "row",
   },
 
   assoCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: "#1E293B",
     padding: 20,
     borderRadius: 20,
     marginRight: 15,
     width: 170,
-    alignItems: 'center',
+    alignItems: "center",
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: "#334155",
   },
 
   assoLogo: {
@@ -739,32 +760,32 @@ const styles = StyleSheet.create({
   },
 
   assoName: {
-    color: '#F59E0B',
-    fontWeight: 'bold',
-    textAlign: 'center',
+    color: "#F59E0B",
+    fontWeight: "bold",
+    textAlign: "center",
     marginBottom: 10,
   },
 
   assoActions: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 10,
   },
 
   actionBtn: {
-    backgroundColor: '#334155',
+    backgroundColor: "#334155",
     padding: 10,
     borderRadius: 10,
   },
 
   eventCard: {
-    flexDirection: 'row',
-    backgroundColor: '#1E293B',
+    flexDirection: "row",
+    backgroundColor: "#1E293B",
     padding: 15,
     borderRadius: 15,
     marginBottom: 10,
-    alignItems: 'center',
+    alignItems: "center",
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: "#334155",
   },
 
   eventInfo: {
@@ -772,25 +793,25 @@ const styles = StyleSheet.create({
   },
 
   eventAsso: {
-    color: '#F59E0B',
-    fontWeight: 'bold',
+    color: "#F59E0B",
+    fontWeight: "bold",
     fontSize: 16,
   },
 
   eventTypeText: {
-    color: '#ffffff',
+    color: "#ffffff",
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: "600",
     marginTop: 3,
   },
 
   eventDate: {
-    color: 'white',
+    color: "white",
     marginTop: 4,
   },
 
   eventLocText: {
-    color: '#94A3B8',
+    color: "#94A3B8",
     fontSize: 12,
     marginTop: 4,
   },
@@ -800,18 +821,18 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 26,
     marginRight: 12,
-    backgroundColor: '#0B1120',
+    backgroundColor: "#0B1120",
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: "#334155",
   },
 
   resultCard: {
-    flexDirection: 'row',
-    backgroundColor: '#1E293B',
+    flexDirection: "row",
+    backgroundColor: "#1E293B",
     padding: 15,
     borderRadius: 15,
     marginBottom: 10,
-    alignItems: 'center',
+    alignItems: "center",
     borderLeftWidth: 4,
   },
 
@@ -823,68 +844,68 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     paddingVertical: 10,
     borderRadius: 10,
-    alignItems: 'center',
+    alignItems: "center",
     borderWidth: 1,
   },
 
   scoreText: {
     fontSize: 18,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
 
   pointsText: {
-    color: '#94A3B8',
+    color: "#94A3B8",
     fontSize: 10,
     marginTop: 4,
   },
 
   rsvpContainer: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 8,
   },
 
   rsvpBtn: {
     padding: 10,
     borderRadius: 10,
-    backgroundColor: '#0B1120',
+    backgroundColor: "#0B1120",
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: "#334155",
   },
 
   rsvpPresent: {
-    backgroundColor: '#00C9A7',
-    borderColor: '#00C9A7',
+    backgroundColor: "#00C9A7",
+    borderColor: "#00C9A7",
   },
 
   rsvpAbsent: {
-    backgroundColor: '#F87171',
-    borderColor: '#F87171',
+    backgroundColor: "#F87171",
+    borderColor: "#F87171",
   },
 
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.8)',
-    justifyContent: 'flex-end',
+    backgroundColor: "rgba(0,0,0,0.8)",
+    justifyContent: "flex-end",
   },
 
   modalContent: {
-    backgroundColor: '#1E293B',
+    backgroundColor: "#1E293B",
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
-    height: '85%',
+    height: "85%",
     padding: 25,
   },
 
   modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 15,
   },
 
   modalTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     flex: 1,
   },
 
@@ -893,21 +914,21 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 24,
     marginRight: 12,
-    backgroundColor: '#0B1120',
+    backgroundColor: "#0B1120",
     borderWidth: 1,
-    borderColor: '#00C9A7',
+    borderColor: "#00C9A7",
   },
 
   modalTitle: {
-    color: 'white',
+    color: "white",
     fontSize: 24,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     flexShrink: 1,
   },
 
   tabContainer: {
-    flexDirection: 'row',
-    backgroundColor: '#0B1120',
+    flexDirection: "row",
+    backgroundColor: "#0B1120",
     borderRadius: 12,
     padding: 5,
     marginBottom: 20,
@@ -916,116 +937,116 @@ const styles = StyleSheet.create({
   tabBtn: {
     flex: 1,
     paddingVertical: 10,
-    alignItems: 'center',
+    alignItems: "center",
     borderRadius: 8,
   },
 
   tabBtnActive: {
-    backgroundColor: '#334155',
+    backgroundColor: "#334155",
   },
 
   tabText: {
-    color: '#64748B',
-    fontWeight: 'bold',
+    color: "#64748B",
+    fontWeight: "bold",
   },
 
   tabTextActive: {
-    color: 'white',
+    color: "white",
   },
 
   memberItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: 15,
-    backgroundColor: '#0B1120',
+    backgroundColor: "#0B1120",
     padding: 15,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: "#334155",
   },
 
   memberAvatar: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#3B82F6',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#3B82F6",
+    justifyContent: "center",
+    alignItems: "center",
     marginRight: 15,
   },
 
   memberName: {
-    color: 'white',
-    fontWeight: 'bold',
+    color: "white",
+    fontWeight: "bold",
     fontSize: 16,
   },
 
   memberPromo: {
-    color: '#94A3B8',
+    color: "#94A3B8",
     fontSize: 12,
     marginTop: 2,
   },
 
   statsBlock: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     marginBottom: 25,
-    backgroundColor: '#0B1120',
+    backgroundColor: "#0B1120",
     padding: 20,
     borderRadius: 15,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: "#334155",
   },
 
   statBox: {
-    alignItems: 'center',
+    alignItems: "center",
   },
 
   statNum: {
     fontSize: 28,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
 
   statLabel: {
-    color: '#94A3B8',
+    color: "#94A3B8",
     fontSize: 12,
     marginTop: 5,
-    textTransform: 'uppercase',
+    textTransform: "uppercase",
   },
 
   historyTitle: {
-    color: 'white',
+    color: "white",
     fontSize: 18,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     marginBottom: 15,
   },
 
   historyCard: {
-    backgroundColor: '#0B1120',
+    backgroundColor: "#0B1120",
     padding: 15,
     borderRadius: 12,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: "#334155",
   },
 
   historyScore: {
     fontSize: 18,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
 
   historyPresentsBlock: {
     borderTopWidth: 1,
-    borderTopColor: '#1E293B',
+    borderTopColor: "#1E293B",
     paddingTop: 10,
   },
 
   presentBadge: {
-    backgroundColor: '#00C9A720',
+    backgroundColor: "#00C9A720",
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#00C9A7',
+    borderColor: "#00C9A7",
   },
 });
