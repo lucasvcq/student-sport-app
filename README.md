@@ -1,6 +1,6 @@
-# 🎓 ACADEM - Plateforme de Vie Associative Étudiante
+# 🎓 - Plateforme de Vie Associative Étudiante
 
-Bienvenue sur le dépôt officiel du projet **ACADEM**. Ce projet est un **Proof of Concept (POC)** d'une application universelle (fonctionnant sur **Mobile iOS/Android** et **Navigateur Web**) destinée à centraliser la vie associative étudiante.
+Bienvenue sur le dépôt officiel du projet. Ce projet est un **Proof of Concept (POC)** d'une application universelle (fonctionnant sur **Mobile iOS/Android** et **Navigateur Web**) destinée à centraliser la vie associative étudiante.
 
 ## ✨ Fonctionnalités Principales
 * 🔐 **Authentification** & Système de rôles (Super Admin, Admin, Étudiant).
