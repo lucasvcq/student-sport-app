@@ -153,14 +153,14 @@ export default function EventsScreen() {
     const marked: any = {};
     events.forEach((e) => {
       const calDate = formatToCalendarDate(e.date);
-      if (calDate) marked[calDate] = { marked: true, dotColor: "#00C9A7" };
+      if (calDate) {
+        if (!marked[calDate]) marked[calDate] = { events: [] };
+        marked[calDate].events.push(e);
+      }
     });
     if (selectedDate) {
-      marked[selectedDate] = {
-        ...marked[selectedDate],
-        selected: true,
-        selectedColor: "#3B82F6",
-      };
+      if (!marked[selectedDate]) marked[selectedDate] = { events: [] };
+      marked[selectedDate].selected = true;
     }
     return marked;
   };
@@ -278,32 +278,100 @@ export default function EventsScreen() {
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent}>
           {viewMode === "calendar" && (
-            <View style={styles.calendarContainer}>
-              <Calendar
-                theme={{
-                  backgroundColor: "#0B1120",
-                  calendarBackground: "#0B1120",
-                  textSectionTitleColor: "#94A3B8",
-                  selectedDayBackgroundColor: "#3B82F6",
-                  selectedDayTextColor: "#ffffff",
-                  todayTextColor: "#00C9A7",
-                  dayTextColor: "#ffffff",
-                  textDisabledColor: "#334155",
-                  dotColor: "#00C9A7",
-                  selectedDotColor: "#ffffff",
-                  arrowColor: "#00C9A7",
-                  monthTextColor: "#ffffff",
-                  textDayFontWeight: "500",
-                  textMonthFontWeight: "bold",
-                  textDayHeaderFontWeight: "500",
-                }}
-                markedDates={getMarkedDates()}
-                onDayPress={(day: any) => {
-                  setSelectedDate(
-                    day.dateString === selectedDate ? "" : day.dateString,
-                  );
-                }}
-              />
+            <View style={styles.calendarWrapper}>
+              <View style={styles.calendarContainer}>
+                <Calendar
+                  theme={{
+                    backgroundColor: "#0B1120",
+                    calendarBackground: "#0B1120",
+                    textSectionTitleColor: "#94A3B8",
+                    arrowColor: "#00C9A7",
+                    monthTextColor: "#ffffff",
+                    textMonthFontWeight: "bold",
+                    textDayHeaderFontWeight: "500",
+                  }}
+                  markedDates={getMarkedDates()}
+                  dayComponent={({ date, state, marking }: any) => {
+                    const isSelected = marking?.selected;
+                    const dayEvents = marking?.events || [];
+
+                    return (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setSelectedDate(
+                            date.dateString === selectedDate
+                              ? ""
+                              : date.dateString,
+                          );
+                        }}
+                        style={styles.dayCell}
+                      >
+                        <View
+                          style={[
+                            styles.dayTextContainer,
+                            isSelected && styles.dayTextContainerSelected,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.dayText,
+                              state === "disabled" && styles.dayTextDisabled,
+                              state === "today" &&
+                                !isSelected &&
+                                styles.dayTextToday,
+                              isSelected && styles.dayTextSelected,
+                            ]}
+                          >
+                            {date.day}
+                          </Text>
+                        </View>
+
+                        <View style={styles.pillsContainer}>
+                          {dayEvents.slice(0, 2).map((ev: any, idx: number) => {
+                            const isMatch =
+                              ev.type?.toLowerCase().includes("match") ||
+                              ev.titre?.toLowerCase().includes("match");
+
+                            return (
+                              <View
+                                key={idx}
+                                style={[
+                                  styles.eventPill,
+                                  isMatch
+                                    ? styles.matchPill
+                                    : styles.trainingPill,
+                                ]}
+                              >
+                                <Text
+                                  style={styles.eventPillText}
+                                  numberOfLines={1}
+                                >
+                                  {ev.assoNom || ev.sport || "Asso"}
+                                </Text>
+                              </View>
+                            );
+                          })}
+                          {dayEvents.length > 2 && (
+                            <Text style={styles.morePillsText}>
+                              +{dayEvents.length - 2}
+                            </Text>
+                          )}
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  }}
+                />
+              </View>
+              <View style={styles.legendContainer}>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendColor, styles.trainingPill]} />
+                  <Text style={styles.legendText}>Entraînements</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendColor, styles.matchPill]} />
+                  <Text style={styles.legendText}>Matchs</Text>
+                </View>
+              </View>
             </View>
           )}
 
@@ -537,10 +605,95 @@ const styles = StyleSheet.create({
   },
   toggleBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
   toggleBtnActive: { backgroundColor: "#3B82F6" },
+  calendarWrapper: {
+    marginBottom: 20,
+  },
   calendarContainer: {
     borderRadius: 15,
     overflow: "hidden",
-    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: "#334155",
+  },
+  legendContainer: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 20,
+    marginTop: 10,
+  },
+  legendItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  legendColor: {
+    width: 12,
+    height: 12,
+    borderRadius: 3,
+  },
+  legendText: {
+    color: "#94A3B8",
+    fontSize: 12,
+  },
+  dayCell: {
+    alignItems: "center",
+    minHeight: 54,
+    width: "100%",
+  },
+  dayTextContainer: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dayTextContainerSelected: {
+    backgroundColor: "#3B82F6",
+  },
+  dayText: {
+    color: "#ffffff",
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  dayTextDisabled: {
+    color: "#334155",
+  },
+  dayTextToday: {
+    color: "#00C9A7",
+    fontWeight: "bold",
+  },
+  dayTextSelected: {
+    color: "#ffffff",
+    fontWeight: "bold",
+  },
+  pillsContainer: {
+    width: "100%",
+    marginTop: 2,
+    alignItems: "center",
+    gap: 2,
+    paddingHorizontal: 1,
+  },
+  eventPill: {
+    borderRadius: 4,
+    paddingHorizontal: 2,
+    paddingVertical: 2,
+    width: "100%",
+    alignItems: "center",
+  },
+  matchPill: {
+    backgroundColor: "#F87171",
+  },
+  trainingPill: {
+    backgroundColor: "#00C9A7",
+  },
+  eventPillText: {
+    color: "white",
+    fontSize: 8,
+    fontWeight: "bold",
+  },
+  morePillsText: {
+    color: "#94A3B8",
+    fontSize: 10,
+    fontWeight: "bold",
   },
 
   createBtn: {
