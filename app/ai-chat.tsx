@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#0B1120",
     borderTopWidth: 1,
     borderTopColor: "#1E293B",
-    marginBottom: 60,
+    marginBottom: 75,
   },
   input: {
     flex: 1,
