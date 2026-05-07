@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Asset } from "expo-asset";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import { router } from "expo-router";
 import * as Sharing from "expo-sharing";
 import {
@@ -326,7 +326,7 @@ export default function ManageClubScreen() {
         if (!localUri) throw new Error("Chemin local du PDF introuvable.");
 
         const pdfBase64 = await FileSystem.readAsStringAsync(localUri, {
-          encoding: FileSystem.EncodingType.Base64,
+          encoding: "base64" as any,
         });
         // 👈 Convertir base64 → Uint8Array pour pdf-lib
         const pdfBytes = Uint8Array.from(atob(pdfBase64), (c) =>
@@ -383,7 +383,7 @@ export default function ManageClubScreen() {
         const pdfBytesBase64 = await pdfDoc.saveAsBase64();
         const fileUri = `${FileSystem.cacheDirectory}Feuille_de_match_${event.date.replace(/\//g, "-")}.pdf`;
         await FileSystem.writeAsStringAsync(fileUri, pdfBytesBase64, {
-          encoding: FileSystem.EncodingType.Base64,
+          encoding: "base64" as any,
         });
         await Sharing.shareAsync(fileUri, {
           UTI: ".pdf",
