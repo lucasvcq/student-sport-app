@@ -20,14 +20,16 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Colors } from "../constants/Colors";
 import { auth, db, SUPER_ADMIN_EMAIL } from "../firebase/firebaseConfig";
+import { Association, UserRole } from "../types";
 
 export default function ManageAssosScreen() {
-  const [assos, setAssos] = useState<any[]>([]);
-  const [userRole, setUserRole] = useState<any>(null);
+  const [assos, setAssos] = useState<Association[]>([]);
+  const [userRole, setUserRole] = useState<UserRole | null>(null);
 
   const [showModal, setShowModal] = useState(false);
-  const [editingAsso, setEditingAsso] = useState<any>(null);
+  const [editingAsso, setEditingAsso] = useState<Association | null>(null);
   const [form, setForm] = useState({ nom: "", sport: "", description: "" });
 
   useEffect(() => {
@@ -37,7 +39,7 @@ export default function ManageAssosScreen() {
     const unsubUser = onSnapshot(
       doc(db, "users", auth.currentUser.uid),
       (snap) => {
-        if (snap.exists()) setUserRole(snap.data());
+        if (snap.exists()) setUserRole(snap.data() as UserRole);
       },
     );
 
@@ -45,7 +47,9 @@ export default function ManageAssosScreen() {
     const unsubAssos = onSnapshot(
       collection(db, "associations"),
       (snapshot) => {
-        const allAssos = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const allAssos = snapshot.docs.map(
+          (d) => ({ id: d.id, ...d.data() }) as Association,
+        );
         setAssos(allAssos);
       },
     );
@@ -92,7 +96,7 @@ export default function ManageAssosScreen() {
     ]);
   };
 
-  const openModal = (asso: any = null) => {
+  const openModal = (asso: Association | null = null) => {
     setEditingAsso(asso);
     setForm(
       asso
@@ -110,12 +114,12 @@ export default function ManageAssosScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={{ padding: 5 }}>
-          <Ionicons name="arrow-back" size={24} color="white" />
+          <Ionicons name="arrow-back" size={24} color={Colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>Gestion des Clubs</Text>
         {isSuperAdmin && (
           <TouchableOpacity onPress={() => openModal()}>
-            <Ionicons name="add-circle" size={28} color="#00C9A7" />
+            <Ionicons name="add-circle" size={28} color={Colors.primary} />
           </TouchableOpacity>
         )}
       </View>
@@ -135,14 +139,14 @@ export default function ManageAssosScreen() {
                 style={styles.editBtn}
                 onPress={() => openModal(item)}
               >
-                <Ionicons name="pencil" size={18} color="white" />
+                <Ionicons name="pencil" size={18} color={Colors.text} />
               </TouchableOpacity>
               {isSuperAdmin && (
                 <TouchableOpacity
                   style={styles.deleteBtn}
                   onPress={() => handleDelete(item.id)}
                 >
-                  <Ionicons name="trash" size={18} color="white" />
+                  <Ionicons name="trash" size={18} color={Colors.text} />
                 </TouchableOpacity>
               )}
             </View>
@@ -164,7 +168,7 @@ export default function ManageAssosScreen() {
               value={form.nom}
               onChangeText={(t) => setForm({ ...form, nom: t })}
               placeholder="Ex: ICAM Football"
-              placeholderTextColor="#64748B"
+              placeholderTextColor={Colors.textMuted}
             />
 
             <Text style={styles.label}>Sport</Text>
@@ -173,7 +177,7 @@ export default function ManageAssosScreen() {
               value={form.sport}
               onChangeText={(t) => setForm({ ...form, sport: t })}
               placeholder="Ex: Football"
-              placeholderTextColor="#64748B"
+              placeholderTextColor={Colors.textMuted}
             />
 
             <Text style={styles.label}>Description</Text>
@@ -183,7 +187,7 @@ export default function ManageAssosScreen() {
               value={form.description}
               onChangeText={(t) => setForm({ ...form, description: t })}
               placeholder="Description du club..."
-              placeholderTextColor="#64748B"
+              placeholderTextColor={Colors.textMuted}
             />
 
             <View style={styles.modalBtns}>
@@ -191,12 +195,12 @@ export default function ManageAssosScreen() {
                 style={styles.cancelBtn}
                 onPress={() => setShowModal(false)}
               >
-                <Text style={{ color: "#F87171", fontWeight: "bold" }}>
+                <Text style={{ color: Colors.danger, fontWeight: "bold" }}>
                   Annuler
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-                <Text style={{ color: "white", fontWeight: "bold" }}>
+                <Text style={{ color: Colors.text, fontWeight: "bold" }}>
                   Enregistrer
                 </Text>
               </TouchableOpacity>
@@ -209,57 +213,57 @@ export default function ManageAssosScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0B1120" },
+  container: { flex: 1, backgroundColor: Colors.background },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: "#1E293B",
+    borderBottomColor: Colors.card,
   },
-  title: { fontSize: 20, fontWeight: "bold", color: "white" },
+  title: { fontSize: 20, fontWeight: "bold", color: Colors.text },
   assoCard: {
     flexDirection: "row",
-    backgroundColor: "#1E293B",
+    backgroundColor: Colors.card,
     padding: 15,
     borderRadius: 12,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: Colors.border,
     alignItems: "center",
   },
-  assoName: { color: "white", fontWeight: "bold", fontSize: 16 },
-  assoSport: { color: "#00C9A7", fontSize: 12, marginTop: 4 },
+  assoName: { color: Colors.text, fontWeight: "bold", fontSize: 16 },
+  assoSport: { color: Colors.primary, fontSize: 12, marginTop: 4 },
   actions: { flexDirection: "row", gap: 10 },
-  editBtn: { backgroundColor: "#3B82F6", padding: 10, borderRadius: 8 },
-  deleteBtn: { backgroundColor: "#F87171", padding: 10, borderRadius: 8 },
+  editBtn: { backgroundColor: Colors.blue, padding: 10, borderRadius: 8 },
+  deleteBtn: { backgroundColor: Colors.danger, padding: 10, borderRadius: 8 },
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.8)",
     justifyContent: "center",
     padding: 20,
   },
-  modalContent: { backgroundColor: "#1E293B", padding: 25, borderRadius: 20 },
+  modalContent: { backgroundColor: Colors.card, padding: 25, borderRadius: 20 },
   modalTitle: {
-    color: "white",
+    color: Colors.text,
     fontSize: 20,
     fontWeight: "bold",
     marginBottom: 20,
   },
   label: {
-    color: "#94A3B8",
+    color: Colors.textMuted,
     fontSize: 12,
     marginBottom: 5,
     textTransform: "uppercase",
   },
   input: {
-    backgroundColor: "#0B1120",
-    color: "white",
+    backgroundColor: Colors.background,
+    color: Colors.text,
     padding: 15,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: Colors.border,
     marginBottom: 15,
   },
   modalBtns: {
@@ -269,5 +273,5 @@ const styles = StyleSheet.create({
     gap: 15,
   },
   cancelBtn: { padding: 15 },
-  saveBtn: { backgroundColor: "#00C9A7", padding: 15, borderRadius: 10 },
+  saveBtn: { backgroundColor: Colors.primary, padding: 15, borderRadius: 10 },
 });

@@ -25,13 +25,15 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import NavBar from "../components/NavBar";
+import { Colors } from "../constants/Colors";
 import { auth, db, SUPER_ADMIN_EMAIL } from "../firebase/firebaseConfig";
+import { Association, UserProfile } from "../types";
 
 export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
-  const [profile, setProfile] = useState<any>(null);
-  const [allAssos, setAllAssos] = useState<any[]>([]);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [allAssos, setAllAssos] = useState<Association[]>([]);
 
   // NOUVEAU : Ajout de la licence dans le formulaire
   const [form, setForm] = useState({
@@ -52,7 +54,7 @@ export default function ProfileScreen() {
       doc(db, "users", auth.currentUser.uid),
       (snap) => {
         if (snap.exists()) {
-          const data = snap.data();
+          const data = snap.data() as UserProfile;
           setProfile(data);
           setForm({
             nom: data.nom || "",
@@ -72,7 +74,9 @@ export default function ProfileScreen() {
 
     const fetchAssos = async () => {
       const snap = await getDocs(collection(db, "associations"));
-      setAllAssos(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      setAllAssos(
+        snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Association),
+      );
     };
 
     fetchAssos();
@@ -227,7 +231,7 @@ export default function ProfileScreen() {
   if (loading)
     return (
       <View style={styles.centered}>
-        <ActivityIndicator color="#00C9A7" />
+        <ActivityIndicator color={Colors.primary} />
       </View>
     );
 
@@ -289,7 +293,7 @@ export default function ProfileScreen() {
                 value={form.licence}
                 onChangeText={(t) => setForm({ ...form, licence: t })}
                 placeholder="Ex: 123456789"
-                placeholderTextColor="#64748B"
+                placeholderTextColor={Colors.textMuted}
               />
             ) : (
               <Text style={styles.readOnlyText}>
@@ -331,13 +335,13 @@ export default function ProfileScreen() {
               const isMember = profile?.associations?.includes(asso.id);
               const isPending = profile?.pendingAssociations?.includes(asso.id);
               let iconName = "add-circle-outline";
-              let iconColor = "#475569";
+              let iconColor = Colors.textMuted;
               if (isMember) {
                 iconName = "checkmark-circle";
-                iconColor = "#00C9A7";
+                iconColor = Colors.primary;
               } else if (isPending) {
                 iconName = "time";
-                iconColor = "#F59E0B";
+                iconColor = Colors.warning;
               }
 
               return (
@@ -360,7 +364,7 @@ export default function ProfileScreen() {
                       style={[
                         styles.assoName,
                         isMember && { color: "#00C9A7" },
-                        isPending && { color: "#F59E0B" },
+                        isPending && { color: Colors.warning },
                       ]}
                     >
                       {asso.nom}
@@ -378,7 +382,11 @@ export default function ProfileScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Paramètres du compte</Text>
           <TouchableOpacity style={styles.settingBtn} onPress={handleLogout}>
-            <Ionicons name="log-out-outline" size={20} color="#94A3B8" />
+            <Ionicons
+              name="log-out-outline"
+              size={20}
+              color={Colors.textMuted}
+            />
             <Text style={styles.settingBtnText}>Se déconnecter</Text>
           </TouchableOpacity>
 
@@ -388,7 +396,7 @@ export default function ProfileScreen() {
               style={[styles.settingBtn, styles.dangerBtn]}
               onPress={handleDeleteAccount}
             >
-              <Ionicons name="trash-outline" size={20} color="#F87171" />
+              <Ionicons name="trash-outline" size={20} color={Colors.danger} />
               <Text style={[styles.settingBtnText, { color: "#F87171" }]}>
                 Supprimer mon compte
               </Text>
@@ -402,13 +410,17 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0B1120" },
-  centered: { flex: 1, backgroundColor: "#0B1120", justifyContent: "center" },
+  container: { flex: 1, backgroundColor: Colors.background },
+  centered: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    justifyContent: "center",
+  },
   scrollContent: { paddingBottom: 100 },
   header: {
     alignItems: "center",
     padding: 30,
-    backgroundColor: "#1E293B",
+    backgroundColor: Colors.card,
     borderRadius: 30,
     marginTop: 20,
   },
@@ -416,17 +428,17 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: "#00C9A7",
+    backgroundColor: Colors.primary,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 15,
   },
-  avatarText: { color: "white", fontSize: 32, fontWeight: "bold" },
-  userName: { color: "white", fontSize: 24, fontWeight: "bold" },
-  userEmail: { color: "#94A3B8", fontSize: 14, marginTop: 5 },
+  avatarText: { color: Colors.text, fontSize: 32, fontWeight: "bold" },
+  userName: { color: Colors.text, fontSize: 24, fontWeight: "bold" },
+  userEmail: { color: Colors.textMuted, fontSize: 14, marginTop: 5 },
   superAdminBadge: {
-    backgroundColor: "#F59E0B20",
-    color: "#F59E0B",
+    backgroundColor: `${Colors.warning}20`,
+    color: Colors.warning,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 10,
@@ -442,62 +454,71 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   sectionTitle: {
-    color: "white",
+    color: Colors.text,
     fontSize: 18,
     fontWeight: "bold",
     marginBottom: 20,
   },
-  editLink: { color: "#00C9A7", fontWeight: "bold", fontSize: 16 },
+  editLink: { color: Colors.primary, fontWeight: "bold", fontSize: 16 },
   label: {
-    color: "#94A3B8",
+    color: Colors.textMuted,
     fontSize: 12,
     marginBottom: 8,
     textTransform: "uppercase",
   },
-  subLabel: { color: "#64748B", fontSize: 13, marginBottom: 15 },
+  subLabel: { color: Colors.textMuted, fontSize: 13, marginBottom: 15 },
   input: {
-    backgroundColor: "#1E293B",
-    color: "white",
+    backgroundColor: Colors.card,
+    color: Colors.text,
     padding: 15,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: Colors.border,
   },
-  readOnlyText: { color: "white", fontSize: 16, paddingVertical: 10 },
+  readOnlyText: { color: Colors.text, fontSize: 16, paddingVertical: 10 },
   inputGroup: { marginBottom: 20 },
   textArea: { minHeight: 80, textAlignVertical: "top" },
   cancelBtn: { alignItems: "center", marginTop: -10 },
-  cancelText: { color: "#F87171" },
+  cancelText: { color: Colors.danger },
   assoGrid: { gap: 12 },
   assoCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#1E293B",
+    backgroundColor: Colors.card,
     padding: 20,
     borderRadius: 15,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: Colors.border,
   },
-  assoCardActive: { borderColor: "#00C9A7", backgroundColor: "#00C9A705" },
-  assoCardPending: { borderColor: "#F59E0B", backgroundColor: "#F59E0B05" },
+  assoCardActive: {
+    borderColor: Colors.primary,
+    backgroundColor: `${Colors.primary}05`,
+  },
+  assoCardPending: {
+    borderColor: Colors.warning,
+    backgroundColor: `${Colors.warning}05`,
+  },
   assoInfo: { marginLeft: 15 },
-  assoName: { color: "white", fontWeight: "bold", fontSize: 16 },
-  assoSport: { color: "#64748B", fontSize: 12 },
+  assoName: { color: Colors.text, fontWeight: "bold", fontSize: 16 },
+  assoSport: { color: Colors.textMuted, fontSize: 12 },
   settingBtn: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#1E293B",
+    backgroundColor: Colors.card,
     padding: 20,
     borderRadius: 15,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: Colors.border,
   },
   settingBtnText: {
-    color: "#94A3B8",
+    color: Colors.textMuted,
     fontWeight: "bold",
     fontSize: 16,
     marginLeft: 10,
   },
-  dangerBtn: { borderColor: "#F8717150", backgroundColor: "#F8717110" },
+  dangerBtn: {
+    borderColor: `${Colors.danger}50`,
+    backgroundColor: `${Colors.danger}10`,
+  },
 });

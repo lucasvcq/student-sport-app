@@ -3,18 +3,19 @@ import { GoogleGenerativeAI, SchemaType } from "@google/generative-ai";
 import { collection, getDocs } from "firebase/firestore";
 import React, { useEffect, useRef, useState } from "react";
 import {
-    ActivityIndicator,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import NavBar from "../components/NavBar";
+import { Colors } from "../constants/Colors";
 import { db } from "../firebase/firebaseConfig";
 
 // Récupération de la clé depuis le fichier .env (sécurisé contre les fuites GitHub)
@@ -217,7 +218,7 @@ export default function AiChatScreen() {
           ))}
           {isAiTyping && (
             <View style={[styles.bubble, styles.aiBubble, { width: 60 }]}>
-              <ActivityIndicator color="#00C9A7" size="small" />
+              <ActivityIndicator color={Colors.primary} size="small" />
             </View>
           )}
         </ScrollView>
@@ -226,7 +227,7 @@ export default function AiChatScreen() {
           <TextInput
             style={styles.input}
             placeholder="Demande-moi un match..."
-            placeholderTextColor="#64748B"
+            placeholderTextColor={Colors.textMuted}
             value={inputText}
             onChangeText={setInputText}
             onSubmitEditing={handleSend}
@@ -236,7 +237,7 @@ export default function AiChatScreen() {
             onPress={handleSend}
             disabled={isAiTyping}
           >
-            <Ionicons name="send" size={20} color="white" />
+            <Ionicons name="send" size={20} color={Colors.text} />
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -246,9 +247,9 @@ export default function AiChatScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0B1120" },
-  header: { padding: 20, borderBottomWidth: 1, borderBottomColor: "#1E293B" },
-  title: { fontSize: 24, fontWeight: "bold", color: "white" },
+  container: { flex: 1, backgroundColor: Colors.background },
+  header: { padding: 20, borderBottomWidth: 1, borderBottomColor: Colors.card },
+  title: { fontSize: 24, fontWeight: "bold", color: Colors.text },
   scrollContent: { padding: 20, paddingBottom: 100 },
   bubble: {
     maxWidth: "80%",
@@ -258,38 +259,38 @@ const styles = StyleSheet.create({
   },
   userBubble: {
     alignSelf: "flex-end",
-    backgroundColor: "#3B82F6",
+    backgroundColor: Colors.blue,
     borderBottomRightRadius: 5,
   },
   aiBubble: {
     alignSelf: "flex-start",
-    backgroundColor: "#1E293B",
+    backgroundColor: Colors.card,
     borderBottomLeftRadius: 5,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: Colors.border,
   },
-  messageText: { color: "white", fontSize: 16, lineHeight: 22 },
+  messageText: { color: Colors.text, fontSize: 16, lineHeight: 22 },
   inputContainer: {
     flexDirection: "row",
     padding: 15,
-    backgroundColor: "#0B1120",
+    backgroundColor: Colors.background,
     borderTopWidth: 1,
-    borderTopColor: "#1E293B",
+    borderTopColor: Colors.card,
     marginBottom: 75,
   },
   input: {
     flex: 1,
-    backgroundColor: "#1E293B",
-    color: "white",
+    backgroundColor: Colors.card,
+    color: Colors.text,
     borderRadius: 25,
     paddingHorizontal: 20,
     paddingVertical: 12,
     marginRight: 10,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: Colors.border,
   },
   sendBtn: {
-    backgroundColor: "#00C9A7",
+    backgroundColor: Colors.primary,
     width: 50,
     height: 50,
     borderRadius: 25,

@@ -28,15 +28,17 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Colors } from "../constants/Colors";
 import { auth, db } from "../firebase/firebaseConfig";
+import { Association, Event, UserProfile } from "../types";
 
 export default function ManageClubScreen() {
-  const [allAssos, setAllAssos] = useState<any[]>([]);
-  const [allUsers, setAllUsers] = useState<any[]>([]);
-  const [selectedAsso, setSelectedAsso] = useState<any>(null);
+  const [allAssos, setAllAssos] = useState<Association[]>([]);
+  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
+  const [selectedAsso, setSelectedAsso] = useState<Association | null>(null);
 
-  const [members, setMembers] = useState<any[]>([]);
-  const [events, setEvents] = useState<any[]>([]);
+  const [members, setMembers] = useState<UserProfile[]>([]);
+  const [events, setEvents] = useState<Event[]>([]);
 
   const [activeTab, setActiveTab] = useState<"gestion" | "stats">("gestion");
 
@@ -45,14 +47,16 @@ export default function ManageClubScreen() {
   const [adminAssoId, setAdminAssoId] = useState<string | null>(null);
 
   // Pour l'édition des scores
-  const [scoreInputs, setScoreInputs] = useState<any>({});
-  const [pointsInputs, setPointsInputs] = useState<any>({});
+  const [scoreInputs, setScoreInputs] = useState<{ [key: string]: string }>({});
+  const [pointsInputs, setPointsInputs] = useState<{ [key: string]: string }>(
+    {},
+  );
   const [editingMatchId, setEditingMatchId] = useState<string | null>(null);
 
   // Pour la gestion manuelle des présences
   const [showPresenceModal, setShowPresenceModal] = useState(false);
   const [currentEventForPresence, setCurrentEventForPresence] =
-    useState<any>(null);
+    useState<Event | null>(null);
 
   // 1. Récupérer les droits de l'admin actuel
   useEffect(() => {
@@ -77,10 +81,14 @@ export default function ManageClubScreen() {
   useEffect(() => {
     const fetchData = async () => {
       const snapAssos = await getDocs(collection(db, "associations"));
-      setAllAssos(snapAssos.docs.map((d) => ({ id: d.id, ...d.data() })));
+      setAllAssos(
+        snapAssos.docs.map((d) => ({ id: d.id, ...d.data() }) as Association),
+      );
 
       const snapUsers = await getDocs(collection(db, "users"));
-      setAllUsers(snapUsers.docs.map((d) => ({ id: d.id, ...d.data() })));
+      setAllUsers(
+        snapUsers.docs.map((d) => ({ id: d.id, ...d.data() }) as UserProfile),
+      );
     };
     fetchData();
   }, []);
@@ -105,7 +113,9 @@ export default function ManageClubScreen() {
         where("associations", "array-contains", selectedAsso.id),
       );
       const snapUsers = await getDocs(qUsers);
-      setMembers(snapUsers.docs.map((d) => ({ id: d.id, ...d.data() })));
+      setMembers(
+        snapUsers.docs.map((d) => ({ id: d.id, ...d.data() }) as UserProfile),
+      );
 
       const qEvents = query(
         collection(db, "events"),
@@ -113,7 +123,9 @@ export default function ManageClubScreen() {
         orderBy("createdAt", "desc"),
       );
       const snapEvents = await getDocs(qEvents);
-      setEvents(snapEvents.docs.map((d) => ({ id: d.id, ...d.data() })));
+      setEvents(
+        snapEvents.docs.map((d) => ({ id: d.id, ...d.data() }) as Event),
+      );
     };
 
     loadClubData();
@@ -136,7 +148,7 @@ export default function ManageClubScreen() {
     ]);
   };
 
-  const handleAddMember = (user: any) => {
+  const handleAddMember = (user: UserProfile) => {
     Alert.alert("Ajouter", `Forcer l'ajout de ${user.prenom} à l'équipe ?`, [
       { text: "Annuler", style: "cancel" },
       {
@@ -172,7 +184,7 @@ export default function ManageClubScreen() {
   const nbDefaites = nbMatchs - nbVictoires - nbNuls;
 
   // --- VALIDER, MODIFIER OU ANNULER UN MATCH ---
-  const handleValidateMatch = (event: any, isEditing: boolean = false) => {
+  const handleValidateMatch = (event: Event, isEditing: boolean = false) => {
     const score =
       scoreInputs[event.id] !== undefined
         ? scoreInputs[event.id]
@@ -220,7 +232,7 @@ export default function ManageClubScreen() {
     );
   };
 
-  const handleResetMatch = (event: any) => {
+  const handleResetMatch = (event: Event) => {
     Alert.alert(
       "Annuler le résultat",
       "Voulez-vous effacer ce score et le remettre dans les matchs à venir ?",
@@ -252,7 +264,7 @@ export default function ManageClubScreen() {
     );
   };
 
-  const startEditingMatch = (event: any) => {
+  const startEditingMatch = (event: Event) => {
     setEditingMatchId(event.id);
     setScoreInputs({ ...scoreInputs, [event.id]: event.score });
     setPointsInputs({
@@ -281,17 +293,20 @@ export default function ManageClubScreen() {
           return e;
         }),
       );
-      setCurrentEventForPresence((prev: any) => ({
-        ...prev,
-        presences: { ...(prev.presences || {}), [userId]: status },
-      }));
+      setCurrentEventForPresence(
+        (prev) =>
+          prev && {
+            ...prev,
+            presences: { ...(prev.presences || {}), [userId]: status },
+          },
+      );
     } catch (e) {
       Alert.alert("Erreur", "Impossible de modifier la présence.");
     }
   };
 
   // --- GÉNÉRATION DU PDF ---
-  const generatePDF = async (event: any, presentMembers: any[]) => {
+  const generatePDF = async (event: Event, presentMembers: UserProfile[]) => {
     if (presentMembers.length === 0)
       return Alert.alert("Erreur", "Aucun joueur n'a confirmé sa présence.");
 
@@ -403,7 +418,7 @@ export default function ManageClubScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color="white" />
+          <Ionicons name="arrow-back" size={24} color={Colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>Tableau de Bord Asso</Text>
       </View>
@@ -461,7 +476,9 @@ export default function ManageClubScreen() {
                 <Ionicons
                   name="people"
                   size={18}
-                  color={activeTab === "gestion" ? "white" : "#64748B"}
+                  color={
+                    activeTab === "gestion" ? Colors.text : Colors.textMuted
+                  }
                 />
                 <Text
                   style={[
@@ -482,7 +499,7 @@ export default function ManageClubScreen() {
                 <Ionicons
                   name="trophy"
                   size={18}
-                  color={activeTab === "stats" ? "white" : "#64748B"}
+                  color={activeTab === "stats" ? Colors.text : Colors.textMuted}
                 />
                 <Text
                   style={[
@@ -544,7 +561,7 @@ export default function ManageClubScreen() {
                                 <TouchableOpacity
                                   style={[
                                     styles.actionBtnGroup,
-                                    { backgroundColor: "#3B82F6" },
+                                    { backgroundColor: Colors.blue },
                                   ]}
                                   onPress={() => {
                                     setCurrentEventForPresence(e);
@@ -554,7 +571,7 @@ export default function ManageClubScreen() {
                                   <Ionicons
                                     name="hand-right"
                                     size={20}
-                                    color="white"
+                                    color={Colors.text}
                                   />
                                 </TouchableOpacity>
                                 {isMatch && (
@@ -562,7 +579,7 @@ export default function ManageClubScreen() {
                                     style={[
                                       styles.actionBtnGroup,
                                       {
-                                        backgroundColor: "#EC4899",
+                                        backgroundColor: Colors.pink,
                                         marginLeft: 10,
                                       },
                                     ]}
@@ -573,7 +590,7 @@ export default function ManageClubScreen() {
                                     <Ionicons
                                       name="document-text"
                                       size={20}
-                                      color="white"
+                                      color={Colors.text}
                                     />
                                   </TouchableOpacity>
                                 )}
@@ -628,13 +645,15 @@ export default function ManageClubScreen() {
                         onPress={() => handleAddMember(u)}
                       >
                         <View style={styles.addPlayerAvatar}>
-                          <Text style={{ color: "white", fontWeight: "bold" }}>
+                          <Text
+                            style={{ color: Colors.text, fontWeight: "bold" }}
+                          >
                             {u.prenom?.[0]}
                           </Text>
                         </View>
                         <Text style={styles.addPlayerName}>{u.prenom}</Text>
                         <View style={styles.addIcon}>
-                          <Ionicons name="add" size={16} color="white" />
+                          <Ionicons name="add" size={16} color={Colors.text} />
                         </View>
                       </TouchableOpacity>
                     ))}
@@ -662,7 +681,11 @@ export default function ManageClubScreen() {
                         style={styles.removeBtn}
                         onPress={() => handleRemoveMember(m.id, m.prenom)}
                       >
-                        <Ionicons name="trash" size={18} color="#F87171" />
+                        <Ionicons
+                          name="trash"
+                          size={18}
+                          color={Colors.danger}
+                        />
                       </TouchableOpacity>
                     </View>
                   ))}
@@ -676,25 +699,31 @@ export default function ManageClubScreen() {
                 <Text style={styles.sectionTitle}>Bilan de la Saison</Text>
                 <View style={styles.statsGrid}>
                   <View style={styles.statBox}>
-                    <Text style={[styles.statBigNum, { color: "#3B82F6" }]}>
+                    <Text style={[styles.statBigNum, { color: Colors.blue }]}>
                       {nbMatchs}
                     </Text>
                     <Text style={styles.statTinyLabel}>Matchs</Text>
                   </View>
                   <View style={styles.statBox}>
-                    <Text style={[styles.statBigNum, { color: "#F59E0B" }]}>
+                    <Text
+                      style={[styles.statBigNum, { color: Colors.warning }]}
+                    >
                       {totalPoints}
                     </Text>
                     <Text style={styles.statTinyLabel}>Points</Text>
                   </View>
                   <View style={styles.statBox}>
-                    <Text style={[styles.statBigNum, { color: "#00C9A7" }]}>
+                    <Text
+                      style={[styles.statBigNum, { color: Colors.primary }]}
+                    >
                       {nbVictoires}
                     </Text>
                     <Text style={styles.statTinyLabel}>Victoires</Text>
                   </View>
                   <View style={styles.statBox}>
-                    <Text style={[styles.statBigNum, { color: "#94A3B8" }]}>
+                    <Text
+                      style={[styles.statBigNum, { color: Colors.textMuted }]}
+                    >
                       {nbNuls}
                     </Text>
                     <Text style={styles.statTinyLabel}>Nuls</Text>
@@ -746,7 +775,7 @@ export default function ManageClubScreen() {
                                 <Ionicons
                                   name="pencil"
                                   size={20}
-                                  color="white"
+                                  color={Colors.text}
                                 />
                               </TouchableOpacity>
                               <TouchableOpacity
@@ -754,7 +783,7 @@ export default function ManageClubScreen() {
                                   styles.editScoreBtn,
                                   {
                                     backgroundColor: "#F8717120",
-                                    borderColor: "#F87171",
+                                    borderColor: Colors.danger,
                                     borderWidth: 1,
                                   },
                                 ]}
@@ -763,7 +792,7 @@ export default function ManageClubScreen() {
                                 <Ionicons
                                   name="refresh"
                                   size={20}
-                                  color="#F87171"
+                                  color={Colors.danger}
                                 />
                               </TouchableOpacity>
                             </View>
@@ -777,7 +806,7 @@ export default function ManageClubScreen() {
                               <TextInput
                                 style={styles.scoreInput}
                                 placeholder="0-0"
-                                placeholderTextColor="#64748B"
+                                placeholderTextColor={Colors.textMuted}
                                 value={
                                   scoreInputs[e.id] !== undefined
                                     ? scoreInputs[e.id]
@@ -798,7 +827,7 @@ export default function ManageClubScreen() {
                               <TextInput
                                 style={styles.scoreInput}
                                 placeholder="3"
-                                placeholderTextColor="#64748B"
+                                placeholderTextColor={Colors.textMuted}
                                 keyboardType="numeric"
                                 value={
                                   pointsInputs[e.id] !== undefined
@@ -823,7 +852,7 @@ export default function ManageClubScreen() {
                                   <Ionicons
                                     name="close"
                                     size={20}
-                                    color="#F87171"
+                                    color={Colors.danger}
                                   />
                                 </TouchableOpacity>
                               )}
@@ -861,13 +890,13 @@ export default function ManageClubScreen() {
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>Forcer les présences</Text>
-                <Text style={{ color: "#94A3B8", marginTop: 5 }}>
+                <Text style={{ color: Colors.textMuted, marginTop: 5 }}>
                   {currentEventForPresence?.date} -{" "}
                   {currentEventForPresence?.lieu}
                 </Text>
               </View>
               <TouchableOpacity onPress={() => setShowPresenceModal(false)}>
-                <Ionicons name="close-circle" size={30} color="#F87171" />
+                <Ionicons name="close-circle" size={30} color={Colors.danger} />
               </TouchableOpacity>
             </View>
 
@@ -898,7 +927,11 @@ export default function ManageClubScreen() {
                         <Ionicons
                           name="checkmark"
                           size={18}
-                          color={status === "present" ? "white" : "#94A3B8"}
+                          color={
+                            status === "present"
+                              ? Colors.text
+                              : Colors.textMuted
+                          }
                         />
                       </TouchableOpacity>
                       <TouchableOpacity
@@ -917,7 +950,9 @@ export default function ManageClubScreen() {
                         <Ionicons
                           name="close"
                           size={18}
-                          color={status === "absent" ? "white" : "#94A3B8"}
+                          color={
+                            status === "absent" ? Colors.text : Colors.textMuted
+                          }
                         />
                       </TouchableOpacity>
                     </View>
@@ -933,20 +968,20 @@ export default function ManageClubScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0B1120" },
+  container: { flex: 1, backgroundColor: Colors.background },
   header: {
     flexDirection: "row",
     alignItems: "center",
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: "#1E293B",
+    borderBottomColor: Colors.card,
   },
   backBtn: { padding: 5, marginRight: 15 },
-  title: { fontSize: 20, fontWeight: "bold", color: "white" },
+  title: { fontSize: 20, fontWeight: "bold", color: Colors.text },
 
-  label: { color: "#00C9A7", fontWeight: "bold", marginBottom: 15 },
+  label: { color: Colors.primary, fontWeight: "bold", marginBottom: 15 },
   subLabel: {
-    color: "#94A3B8",
+    color: Colors.textMuted,
     fontSize: 12,
     marginBottom: 10,
     textTransform: "uppercase",
@@ -959,28 +994,28 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: "#00C9A750",
+    borderColor: `${Colors.primary}50`,
   },
-  lockedLabel: { color: "#94A3B8", fontSize: 12, marginBottom: 5 },
-  lockedAssoName: { color: "#00C9A7", fontSize: 18, fontWeight: "bold" },
+  lockedLabel: { color: Colors.textMuted, fontSize: 12, marginBottom: 5 },
+  lockedAssoName: { color: Colors.primary, fontSize: 18, fontWeight: "bold" },
 
   assoScroll: { marginBottom: 20, flexGrow: 0 },
   chip: {
-    backgroundColor: "#1E293B",
+    backgroundColor: Colors.card,
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderRadius: 12,
     marginRight: 10,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: Colors.border,
   },
-  chipActive: { backgroundColor: "#8B5CF6", borderColor: "#8B5CF6" },
-  chipText: { color: "#94A3B8", fontWeight: "bold" },
-  chipTextActive: { color: "white" },
+  chipActive: { backgroundColor: Colors.purple, borderColor: Colors.purple },
+  chipText: { color: Colors.textMuted, fontWeight: "bold" },
+  chipTextActive: { color: Colors.text },
 
   tabContainer: {
     flexDirection: "row",
-    backgroundColor: "#1E293B",
+    backgroundColor: Colors.card,
     borderRadius: 12,
     padding: 5,
     marginBottom: 25,
@@ -994,13 +1029,13 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     gap: 8,
   },
-  tabBtnActive: { backgroundColor: "#3B82F6" },
-  tabText: { color: "#64748B", fontWeight: "bold" },
-  tabTextActive: { color: "white", fontWeight: "bold" },
+  tabBtnActive: { backgroundColor: Colors.blue },
+  tabText: { color: Colors.textMuted, fontWeight: "bold" },
+  tabTextActive: { color: Colors.text, fontWeight: "bold" },
 
   section: { marginBottom: 30 },
   sectionTitle: {
-    color: "white",
+    color: Colors.text,
     fontSize: 18,
     fontWeight: "bold",
     marginBottom: 15,
@@ -1008,33 +1043,33 @@ const styles = StyleSheet.create({
     borderBottomColor: "#1E293B",
     paddingBottom: 10,
   },
-  emptyText: { color: "#64748B", fontStyle: "italic", fontSize: 13 },
+  emptyText: { color: Colors.textMuted, fontStyle: "italic", fontSize: 13 },
 
   addPlayerCard: {
-    backgroundColor: "#1E293B",
+    backgroundColor: Colors.card,
     padding: 15,
     borderRadius: 15,
     alignItems: "center",
     marginRight: 10,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: Colors.border,
     minWidth: 90,
   },
   addPlayerAvatar: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "#8B5CF6",
+    backgroundColor: Colors.purple,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 8,
   },
-  addPlayerName: { color: "white", fontSize: 12, fontWeight: "bold" },
+  addPlayerName: { color: Colors.text, fontSize: 12, fontWeight: "bold" },
   addIcon: {
     position: "absolute",
     top: -5,
     right: -5,
-    backgroundColor: "#00C9A7",
+    backgroundColor: Colors.primary,
     borderRadius: 10,
     padding: 2,
   },
@@ -1043,25 +1078,29 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: "#1E293B",
+    backgroundColor: Colors.card,
     padding: 15,
     borderRadius: 12,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: Colors.border,
   },
   memberInfo: { flex: 1 },
-  memberName: { color: "white", fontWeight: "bold", fontSize: 16 },
-  memberLicence: { color: "#94A3B8", fontSize: 12, marginTop: 4 },
-  removeBtn: { padding: 10, backgroundColor: "#0B1120", borderRadius: 10 },
+  memberName: { color: Colors.text, fontWeight: "bold", fontSize: 16 },
+  memberLicence: { color: Colors.textMuted, fontSize: 12, marginTop: 4 },
+  removeBtn: {
+    padding: 10,
+    backgroundColor: Colors.background,
+    borderRadius: 10,
+  },
 
   eventCard: {
-    backgroundColor: "#1E293B",
+    backgroundColor: Colors.card,
     padding: 15,
     borderRadius: 12,
     marginBottom: 15,
     borderLeftWidth: 4,
-    borderLeftColor: "#00C9A7",
+    borderLeftColor: Colors.primary,
   },
   eventHeaderRow: {
     flexDirection: "row",
@@ -1069,14 +1108,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   eventInfo: { flex: 1 },
-  eventDate: { color: "white", fontWeight: "bold", fontSize: 16 },
+  eventDate: { color: Colors.text, fontWeight: "bold", fontSize: 16 },
   eventTypeText: {
-    color: "#00C9A7",
+    color: Colors.primary,
     fontSize: 14,
     fontWeight: "bold",
     marginTop: 4,
   },
-  eventLoc: { color: "#94A3B8", fontSize: 13, marginTop: 4 },
+  eventLoc: { color: Colors.textMuted, fontSize: 13, marginTop: 4 },
 
   actionBtnGroup: {
     padding: 12,
@@ -1089,10 +1128,10 @@ const styles = StyleSheet.create({
     marginTop: 15,
     paddingTop: 15,
     borderTopWidth: 1,
-    borderTopColor: "#334155",
+    borderTopColor: Colors.border,
   },
   presentsTitle: {
-    color: "#94A3B8",
+    color: Colors.textMuted,
     fontSize: 12,
     textTransform: "uppercase",
     marginBottom: 10,
@@ -1104,39 +1143,43 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#00C9A7",
+    borderColor: Colors.primary,
   },
-  presentBadgeText: { color: "#00C9A7", fontSize: 12, fontWeight: "bold" },
+  presentBadgeText: { color: Colors.primary, fontSize: 12, fontWeight: "bold" },
 
   statsGrid: {
     flexDirection: "row",
     justifyContent: "space-between",
-    backgroundColor: "#1E293B",
+    backgroundColor: Colors.card,
     padding: 15,
     borderRadius: 15,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: Colors.border,
   },
   statBox: { alignItems: "center", flex: 1 },
   statBigNum: { fontSize: 26, fontWeight: "bold", marginBottom: 5 },
-  statTinyLabel: { color: "#94A3B8", fontSize: 10, textTransform: "uppercase" },
+  statTinyLabel: {
+    color: Colors.textMuted,
+    fontSize: 10,
+    textTransform: "uppercase",
+  },
 
   matchScoreCard: {
-    backgroundColor: "#1E293B",
+    backgroundColor: Colors.card,
     padding: 15,
     borderRadius: 12,
     marginBottom: 15,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: Colors.border,
   },
   matchScoreHeader: {
     borderBottomWidth: 1,
-    borderBottomColor: "#334155",
+    borderBottomColor: Colors.border,
     paddingBottom: 10,
     marginBottom: 15,
   },
-  matchScoreDate: { color: "white", fontWeight: "bold", fontSize: 16 },
-  matchScoreLoc: { color: "#94A3B8", fontSize: 12, marginTop: 4 },
+  matchScoreDate: { color: Colors.text, fontWeight: "bold", fontSize: 16 },
+  matchScoreLoc: { color: Colors.textMuted, fontSize: 12, marginTop: 4 },
 
   scoreForm: {
     flexDirection: "row",
@@ -1145,49 +1188,57 @@ const styles = StyleSheet.create({
   },
   scoreInputGroup: { flex: 1, marginRight: 10 },
   tinyLabel: {
-    color: "#94A3B8",
+    color: Colors.textMuted,
     fontSize: 10,
     marginBottom: 5,
     textTransform: "uppercase",
   },
   scoreInput: {
-    backgroundColor: "#0B1120",
-    color: "white",
+    backgroundColor: Colors.background,
+    color: Colors.text,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: Colors.border,
     borderRadius: 8,
     padding: 10,
     textAlign: "center",
   },
   validateMatchBtn: {
-    backgroundColor: "#3B82F6",
+    backgroundColor: Colors.blue,
     padding: 12,
     borderRadius: 8,
     justifyContent: "center",
   },
-  validateMatchBtnText: { color: "white", fontWeight: "bold", fontSize: 12 },
+  validateMatchBtnText: {
+    color: Colors.text,
+    fontWeight: "bold",
+    fontSize: 12,
+  },
   cancelScoreBtn: {
     backgroundColor: "#F8717120",
     padding: 10,
     borderRadius: 8,
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#F87171",
+    borderColor: Colors.danger,
   },
 
   playedMatchBox: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: "#00C9A710",
+    backgroundColor: `${Colors.primary}10`,
     padding: 15,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#00C9A750",
+    borderColor: `${Colors.primary}50`,
   },
-  playedScoreText: { color: "white", fontWeight: "bold", fontSize: 18 },
-  playedPointsText: { color: "#00C9A7", fontSize: 12, marginTop: 4 },
-  editScoreBtn: { backgroundColor: "#334155", padding: 10, borderRadius: 8 },
+  playedScoreText: { color: Colors.text, fontWeight: "bold", fontSize: 18 },
+  playedPointsText: { color: Colors.primary, fontSize: 12, marginTop: 4 },
+  editScoreBtn: {
+    backgroundColor: Colors.border,
+    padding: 10,
+    borderRadius: 8,
+  },
 
   // Styles Modal
   modalOverlay: {
@@ -1196,7 +1247,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   modalContent: {
-    backgroundColor: "#1E293B",
+    backgroundColor: Colors.card,
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
     height: "70%",
@@ -1207,29 +1258,29 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     borderBottomWidth: 1,
-    borderBottomColor: "#334155",
+    borderBottomColor: Colors.border,
     paddingBottom: 15,
   },
-  modalTitle: { color: "white", fontSize: 20, fontWeight: "bold" },
+  modalTitle: { color: Colors.text, fontSize: 20, fontWeight: "bold" },
   memberItem: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 15,
-    backgroundColor: "#0B1120",
+    backgroundColor: Colors.background,
     padding: 15,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: Colors.border,
   },
   rsvpContainer: { flexDirection: "row", gap: 8 },
   rsvpBtn: {
     padding: 8,
     borderRadius: 8,
-    backgroundColor: "#1E293B",
+    backgroundColor: Colors.card,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: Colors.border,
   },
-  rsvpPresent: { backgroundColor: "#00C9A7", borderColor: "#00C9A7" },
-  rsvpAbsent: { backgroundColor: "#F87171", borderColor: "#F87171" },
+  rsvpPresent: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  rsvpAbsent: { backgroundColor: Colors.danger, borderColor: Colors.danger },
 });
