@@ -1,45 +1,98 @@
-# 🎓 Plateforme de Vie Associative Étudiante
+# 🎓 ICAM - Plateforme de Vie Associative Étudiante
 
-Bienvenue sur le dépôt officiel du projet. Ce projet est un **Proof of Concept (POC)** d'une application universelle (fonctionnant sur **Mobile iOS/Android** et **Navigateur Web**) destinée à centraliser la vie associative étudiante.
+> **Application universelle (iOS, Android, Web) destinée à centraliser et digitaliser la vie associative et sportive étudiante de l'ICAM.**
+
+Ce projet est un Proof of Concept (POC) robuste permettant la gestion des événements sportifs, des clubs, du suivi des présences et intégrant un assistant IA conversationnel.
+
+---
+
+---
 
 ## ✨ Fonctionnalités Principales
 
-- 🔐 **Authentification** & Système de rôles (Super Admin, Admin, Étudiant).
-- 🏆 **Gestion des Associations** (Rejoindre un club, validation par les admins).
-- 📅 **Calendrier & Événements** avec système de RSVP (Présent/Absent dynamique).
-- 💬 **Messagerie en Temps Réel** (Chat dédié par association).
-- 📰 **Mur d'Actualités** (Annonces globales publiées par les admins).
+- 🔐 **Authentification & Rôles** : Système sécurisé avec gestion des droits (Super Admin, Admin Sport, Étudiant).
+- 🏆 **Tableau de Bord des Clubs** : Gestion de l'effectif, suivi des statistiques et des scores par association.
+- 📅 **Calendrier & Matchs** : Visualisation des événements (liste ou calendrier), système de RSVP (Présent/Absent), et gestion manuelle des convocations.
+- 📄 **Génération de PDF** : Création et exportation automatique des feuilles de match officielles (via `pdf-lib`).
+- 🤖 **Assistant IA (Gemini)** : Chatbot intelligent capable de répondre aux questions sur les plannings et les événements à venir grâce au Function Calling.
+- 📰 **Mur d'Actualités** : Flux d'annonces globales publiées par les administrateurs.
+
+## 🛠 Stack Technique
+
+- **Frontend** : React Native propulsé par Expo (Expo Router pour la navigation).
+- **Backend as a Service (BaaS)** : Firebase (Firestore pour la BDD temps réel, Firebase Auth pour l'authentification).
+- **Intelligence Artificielle** : Google Generative AI (Gemini 2.5 Flash).
+- **Utilitaires natifs** : `expo-file-system`, `expo-sharing`, `react-native-calendars`.
 
 ---
 
-## 🛠 1. Prérequis Systèmes (À installer absolument)
+## 🚀 Installation & Démarrage Rapide
 
-Avant de cloner le code, votre ordinateur **doit** disposer des outils suivants :
+### 1. Prérequis Systèmes
 
-1. **Node.js** (L'environnement d'exécution) :
-   - Téléchargez et installez la version **LTS (Long Term Support)** sur [nodejs.org](https://nodejs.org/).
-   - _Vérification :_ Ouvrez votre terminal et tapez `node -v` (doit renvoyer v18.x ou +) et `npm -v`.
-2. **Git** (Pour récupérer le code) :
-   - Téléchargez sur [git-scm.com](https://git-scm.com/).
-3. **VS Code** (L'éditeur de code recommandé) :
-   - Téléchargez sur [code.visualstudio.com](https://code.visualstudio.com/).
-4. **Application Expo Go** (Sur votre smartphone personnel) :
-   - Téléchargez **Expo Go** sur l'App Store (iOS) ou le Google Play Store (Android).
+- **Node.js** (v18.x ou supérieur) : Télécharger Node.js
+- **Git** : Télécharger Git
+- **Expo Go** : Application à installer sur votre smartphone (iOS/Android) pour tester en conditions réelles.
+
+### 2. Cloner le projet et installer les dépendances
+
+```bash
+# Cloner le dépôt
+git clone <URL_DU_DEPOT>
+cd mon-app-mobile
+
+# Installer les packages (équivalent du requirements.txt)
+npm install
+```
+
+### 3. Variables d'environnement
+
+Créez un fichier `.env` à la racine du projet et ajoutez vos clés d'API (ne jamais commiter ce fichier sur Git) :
+
+```env
+# Configuration de l'IA
+EXPO_PUBLIC_GEMINI_API_KEY="votre_cle_api_gemini_ici"
+
+# (Optionnel) Configuration Firebase si non initialisée dans firebaseConfig.ts
+# EXPO_PUBLIC_FIREBASE_API_KEY="..."
+```
+
+### 4. Lancer l'application
+
+```bash
+# Démarrer le serveur de développement Expo
+npx expo start
+```
+
+- **Sur Mobile :** Scannez le QR Code affiché dans le terminal avec l'application Expo Go.
+- **Sur Web :** Appuyez sur la touche `w` dans le terminal pour ouvrir l'application dans le navigateur.
 
 ---
 
-# 1. Base de données et Authentification
+## 📂 Architecture du Projet
 
-npm install firebase
+```text
+mon-app-mobile/
+├── app/                    # Écrans et navigation principale (Expo Router)
+│   ├── home.tsx            # Tableau de bord principal de l'étudiant
+│   ├── events.tsx          # Calendrier sportif
+│   ├── manage-club.tsx     # Console d'administration par sport (Feuilles de match, Présences)
+│   ├── ai-chat.tsx         # Assistant conversationnel IA (Gemini)
+│   └── admin.tsx           # Console Super Admin globale
+├── components/             # Composants UI réutilisables (NavBar, etc.)
+├── constants/              # Variables globales (Couleurs, Thèmes)
+├── firebase/               # Configuration et initialisation des services Firebase
+├── assets/                 # Ressources statiques (Images, Logos, Modèles PDF)
+├── types/                  # Définitions des types TypeScript
+├── package.json            # Dépendances et scripts de build
+└── README.md               # Documentation du projet
+```
 
-# 2. Stockage local (nécessaire pour la connexion Mobile)
+## 🛡 Sécurité & Bonnes Pratiques
 
-npx expo install @react-native-async-storage/async-storage
+- **Variables d'environnement :** Toutes les clés sensibles doivent être préfixées par `EXPO_PUBLIC_` pour être accessibles dans le code Expo, tout en restant hors du versionnage de code (`.gitignore`).
+- **Règles de sécurité Firestore :** L'accès en écriture aux collections critiques (users, events, associations) est conditionné par la vérification du token utilisateur et de son champ de rôle (`super_admin`, `admin`, `user`).
 
-# 3. Composants Web (pour faire tourner l'app sur navigateur)
+## 👨‍💻 Développé par
 
-npx expo install react-native-web react-dom @expo/metro-runtime
-
-# 4. Gestion des zones de sécurité d'écran
-
-npx expo install react-native-safe-area-context
+Lucas / Étudiants de l'ICAM
