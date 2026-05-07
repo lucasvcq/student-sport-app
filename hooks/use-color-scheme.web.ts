@@ -19,4 +19,3 @@ export function useColorScheme() {
 
   return "light";
 }
-// test
