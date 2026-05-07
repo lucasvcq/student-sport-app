@@ -77,6 +77,8 @@ export default function EventsScreen() {
   const [events, setEvents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [adminAssoId, setAdminAssoId] = useState<string | null>(null);
 
   // États pour la nouvelle vue calendrier
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
@@ -171,19 +173,24 @@ export default function EventsScreen() {
 
     if (auth.currentUser.email === "admin@icam.fr") {
       setIsAdmin(true);
+      setIsSuperAdmin(true);
     }
 
     const unsubUser = onSnapshot(
       doc(db, "users", auth.currentUser.uid),
       (docSnap) => {
         if (docSnap.exists()) {
-          const role = docSnap.data().role;
+          const data = docSnap.data();
+          const role = data.role;
 
-          setIsAdmin(
-            role === "admin" ||
-              role === "super_admin" ||
-              auth.currentUser?.email === "admin@icam.fr",
-          );
+          const superAdminStatus =
+            role === "super_admin" ||
+            auth.currentUser?.email === "admin@icam.fr";
+
+          setIsSuperAdmin(superAdminStatus);
+
+          setIsAdmin(role === "admin" || superAdminStatus);
+          setAdminAssoId(data.adminAssoId || null);
         }
       },
     );
@@ -419,7 +426,8 @@ export default function EventsScreen() {
                         </Text>
                       </View>
 
-                      {isAdmin && (
+                      {(isSuperAdmin ||
+                        (isAdmin && event.assoId === adminAssoId)) && (
                         <View style={styles.adminActions}>
                           <TouchableOpacity
                             style={styles.actionIcon}
