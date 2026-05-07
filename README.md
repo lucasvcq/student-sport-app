@@ -95,4 +95,4 @@ mon-app-mobile/
 
 ## 👨‍💻 Développé par
 
-Lucas / Étudiants de l'ICAM
+Rémi MAHOT, Laura SÉBASTIEN et Lucas VACQUIÉ / Étudiants de l'ICAM
