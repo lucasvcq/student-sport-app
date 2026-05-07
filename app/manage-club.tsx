@@ -58,6 +58,11 @@ export default function ManageClubScreen() {
   const [currentEventForPresence, setCurrentEventForPresence] =
     useState<Event | null>(null);
 
+  // Pour la gestion manuelle des convocations
+  const [showConvocationModal, setShowConvocationModal] = useState(false);
+  const [currentEventForConvocation, setCurrentEventForConvocation] =
+    useState<Event | null>(null);
+
   // 1. Récupérer les droits de l'admin actuel
   useEffect(() => {
     if (!auth.currentUser) return;
@@ -302,6 +307,34 @@ export default function ManageClubScreen() {
       );
     } catch (e) {
       Alert.alert("Erreur", "Impossible de modifier la présence.");
+    }
+  };
+
+  // --- GESTION DES CONVOCATIONS ---
+  const handleToggleConvocation = async (eventId: string, userId: string) => {
+    const event = events.find((e) => e.id === eventId);
+    if (!event) return;
+
+    const convoques = event.convoques || [];
+    const isConvoque = convoques.includes(userId);
+    const newConvoques = isConvoque
+      ? convoques.filter((id) => id !== userId)
+      : [...convoques, userId];
+
+    try {
+      await updateDoc(doc(db, "events", eventId), {
+        convoques: newConvoques,
+      });
+      setEvents(
+        events.map((e) =>
+          e.id === eventId ? { ...e, convoques: newConvoques } : e,
+        ),
+      );
+      setCurrentEventForConvocation((prev) =>
+        prev ? { ...prev, convoques: newConvoques } : null,
+      );
+    } catch (e) {
+      Alert.alert("Erreur", "Impossible de modifier la convocation.");
     }
   };
 
@@ -558,6 +591,25 @@ export default function ManageClubScreen() {
                               </View>
 
                               <View style={{ flexDirection: "row" }}>
+                                <TouchableOpacity
+                                  style={[
+                                    styles.actionBtnGroup,
+                                    {
+                                      backgroundColor: Colors.purple,
+                                      marginRight: 10,
+                                    },
+                                  ]}
+                                  onPress={() => {
+                                    setCurrentEventForConvocation(e);
+                                    setShowConvocationModal(true);
+                                  }}
+                                >
+                                  <Ionicons
+                                    name="mail"
+                                    size={20}
+                                    color={Colors.text}
+                                  />
+                                </TouchableOpacity>
                                 <TouchableOpacity
                                   style={[
                                     styles.actionBtnGroup,
@@ -956,6 +1008,68 @@ export default function ManageClubScreen() {
                         />
                       </TouchableOpacity>
                     </View>
+                  </View>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* MODAL DE GESTION DES CONVOCATIONS */}
+      <Modal
+        visible={showConvocationModal}
+        animationType="slide"
+        transparent={true}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={styles.modalTitle}>Gérer les convocations</Text>
+                <Text style={{ color: Colors.textMuted, marginTop: 5 }}>
+                  {currentEventForConvocation?.date} -{" "}
+                  {currentEventForConvocation?.lieu}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setShowConvocationModal(false)}>
+                <Ionicons name="close-circle" size={30} color={Colors.danger} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ marginTop: 10 }}>
+              {members.map((m) => {
+                const isConvoque =
+                  currentEventForConvocation?.convoques?.includes(m.id);
+                return (
+                  <View key={m.id} style={styles.memberItem}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.memberName}>
+                        {m.prenom} {m.nom}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={[
+                        styles.rsvpBtn,
+                        isConvoque ? styles.rsvpPresent : styles.rsvpAbsent,
+                      ]}
+                      onPress={() =>
+                        handleToggleConvocation(
+                          currentEventForConvocation!.id,
+                          m.id,
+                        )
+                      }
+                    >
+                      <Text
+                        style={{
+                          color: Colors.text,
+                          fontWeight: "bold",
+                          paddingHorizontal: 10,
+                        }}
+                      >
+                        {isConvoque ? "Convoqué" : "Non convoqué"}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                 );
               })}
