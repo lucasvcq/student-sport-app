@@ -512,12 +512,30 @@ export default function ManageClubScreen() {
                           (m) => e.presences && e.presences[m.id] === "present",
                         );
 
+                        // Vérification stricte du type dans la base de données
+                        const rawType = String(e.type || "")
+                          .trim()
+                          .toLowerCase();
+                        const isMatch =
+                          rawType === "match" ||
+                          rawType.includes("match") ||
+                          String(e.titre || "")
+                            .toLowerCase()
+                            .includes("match");
+                        const eventTypeDisplay = e.type
+                          ? String(e.type).charAt(0).toUpperCase() +
+                            String(e.type).slice(1)
+                          : e.titre || "Événement";
+
                         return (
                           <View key={e.id} style={styles.eventCard}>
                             <View style={styles.eventHeaderRow}>
                               <View style={styles.eventInfo}>
                                 <Text style={styles.eventDate}>
                                   {e.date} à {e.heure}
+                                </Text>
+                                <Text style={styles.eventTypeText}>
+                                  {eventTypeDisplay}
                                 </Text>
                                 <Text style={styles.eventLoc}>{e.lieu}</Text>
                               </View>
@@ -539,22 +557,26 @@ export default function ManageClubScreen() {
                                     color="white"
                                   />
                                 </TouchableOpacity>
-                                <TouchableOpacity
-                                  style={[
-                                    styles.actionBtnGroup,
-                                    {
-                                      backgroundColor: "#EC4899",
-                                      marginLeft: 10,
-                                    },
-                                  ]}
-                                  onPress={() => generatePDF(e, presentMembers)}
-                                >
-                                  <Ionicons
-                                    name="document-text"
-                                    size={20}
-                                    color="white"
-                                  />
-                                </TouchableOpacity>
+                                {isMatch && (
+                                  <TouchableOpacity
+                                    style={[
+                                      styles.actionBtnGroup,
+                                      {
+                                        backgroundColor: "#EC4899",
+                                        marginLeft: 10,
+                                      },
+                                    ]}
+                                    onPress={() =>
+                                      generatePDF(e, presentMembers)
+                                    }
+                                  >
+                                    <Ionicons
+                                      name="document-text"
+                                      size={20}
+                                      color="white"
+                                    />
+                                  </TouchableOpacity>
+                                )}
                               </View>
                             </View>
 
@@ -691,10 +713,18 @@ export default function ManageClubScreen() {
                     const isEditing = editingMatchId === e.id;
                     const isPlayed = e.status === "joue";
 
+                    const eventTypeDisplay = e.type
+                      ? String(e.type).charAt(0).toUpperCase() +
+                        String(e.type).slice(1)
+                      : e.titre || "Événement";
+
                     return (
                       <View key={e.id} style={styles.matchScoreCard}>
                         <View style={styles.matchScoreHeader}>
                           <Text style={styles.matchScoreDate}>{e.date}</Text>
+                          <Text style={styles.eventTypeText}>
+                            {eventTypeDisplay}
+                          </Text>
                           <Text style={styles.matchScoreLoc}>{e.lieu}</Text>
                         </View>
 
@@ -1040,6 +1070,12 @@ const styles = StyleSheet.create({
   },
   eventInfo: { flex: 1 },
   eventDate: { color: "white", fontWeight: "bold", fontSize: 16 },
+  eventTypeText: {
+    color: "#00C9A7",
+    fontSize: 14,
+    fontWeight: "bold",
+    marginTop: 4,
+  },
   eventLoc: { color: "#94A3B8", fontSize: 13, marginTop: 4 },
 
   actionBtnGroup: {
