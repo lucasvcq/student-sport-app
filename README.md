@@ -1,3 +1,7 @@
+> 🇬🇧 **English summary**: A mobile app (React Native) for ICAM students to discover and join student sports/associative activities, built with Firebase and Gemini AI. Developed by a team of 3. Full documentation below is in French.
+
+---
+
 # 🎓 ICAM - Plateforme de Vie Associative Étudiante
 
 > **Application universelle (iOS, Android, Web) destinée à centraliser et digitaliser la vie associative et sportive étudiante de l'ICAM.**
